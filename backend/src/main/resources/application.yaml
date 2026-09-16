@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: salao-api
+server:
+  port: 8081
