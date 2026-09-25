@@ -1,111 +1,89 @@
-:root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+@import 'tailwindcss';
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+@theme {
+  /* ── Paleta Salão Elisete ──────────────────────────────────────────── */
+  /* #F7F9F2 */ --color-background: oklch(0.983 0.013 126);
+  /* #202718 */ --color-foreground: oklch(0.148 0.030 130);
+  /* #FFFFFF */ --color-card: oklch(1 0 0);
+                --color-card-foreground: oklch(0.148 0.030 130);
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  /* #5F7426 — botões e interativos primários */
+                --color-primary: oklch(0.456 0.112 126);
+  /* branco   */ --color-primary-foreground: oklch(1 0 0);
 
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  /* fundo de seções alternadas, levemente esverdeado */
+                --color-secondary: oklch(0.961 0.018 126);
+                --color-secondary-foreground: oklch(0.38 0.030 130);
+
+  /* #EFF3E2 — elementos silenciosos (chips, inputs, etc.) */
+                --color-muted: oklch(0.934 0.032 124);
+                --color-muted-foreground: oklch(0.520 0.030 130);
+
+  /* #A7C43A — lima para destaques pontuais (badges, dots, anéis de foco) */
+                --color-accent: oklch(0.736 0.162 126);
+                --color-accent-foreground: oklch(0.148 0.030 130);
+
+  /* #4C5F1D — hover de botões primários */
+                --color-primary-hover: oklch(0.375 0.098 128);
+
+  /* #D8E3BF — bordas suaves */
+                --color-border: oklch(0.882 0.058 122);
+
+  /* Semânticos — mantidos neutros para não colidir com o verde da marca */
+                --color-destructive: oklch(0.52 0.20 25);
+                --color-destructive-foreground: oklch(0.98 0 0);
+                --color-success: oklch(0.50 0.14 155);
+                --color-success-foreground: oklch(0.98 0 0);
+                --color-warning: oklch(0.68 0.15 68);
+                --color-warning-foreground: oklch(0.25 0.02 60);
+                --color-info: oklch(0.58 0.12 245);
+                --color-info-foreground: oklch(0.98 0 0);
+
+  --font-sans: 'Outfit', system-ui, sans-serif;
+  --font-display: 'Playfair Display', Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
-
+html,
+body,
 #root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+  height: 100%;
 }
 
 body {
-  margin: 0;
+  background-color: oklch(0.983 0.013 126); /* #F7F9F2 */
+  color: oklch(0.148 0.030 130);            /* #202718 */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+* {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.882 0.058 122) transparent; /* #D8E3BF */
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+::-webkit-scrollbar-thumb {
+  background: oklch(0.882 0.058 122);
+  border-radius: 2px;
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Hover exato para botões primários (#4C5F1D) */
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--color-primary-hover) !important;
+}
+
+/* Anel de foco com a cor lima (#A7C43A) */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }

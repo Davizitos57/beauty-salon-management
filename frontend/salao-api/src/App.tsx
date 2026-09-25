@@ -1,122 +1,159 @@
 import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import type { AppView, ClientView, AdminView, Service, Appointment, ClientQuestion } from './types'
+import { APPOINTMENTS, CLIENT_QUESTIONS, SERVICES } from './data'
+import ClientLayout from './components/ClientLayout'
+import AdminLayout from './components/AdminLayout'
+import Home from './pages/client/Home'
+import Services from './pages/client/Services'
+import Booking from './pages/client/Booking'
+import Questions from './pages/client/Questions'
+import Login from './pages/admin/Login'
+import Dashboard from './pages/admin/Dashboard'
+import Schedule from './pages/admin/Schedule'
+import ManageServices from './pages/admin/ManageServices'
+import ClientQuestions from './pages/admin/ClientQuestions'
+import Reviews from './pages/admin/Reviews'
 
-function App() {
-  const [count, setCount] = useState(0)
+const CLIENT_VIEWS: ClientView[] = ['home', 'services', 'booking', 'questions']
 
+export default function App() {
+  const [view, setView] = useState<AppView>('home')
+  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false)
+  const [selectedService, setSelectedService] = useState<Service | null>(null)
+  const [appointments, setAppointments] = useState<Appointment[]>(APPOINTMENTS)
+  const [services, setServices] = useState<Service[]>(SERVICES)
+  const [questions, setQuestions] = useState<ClientQuestion[]>(CLIENT_QUESTIONS)
+  const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null)
+
+  const navigate = (v: AppView) => setView(v)
+
+  const handleServiceSelect = (service: Service) => {
+    setSelectedService(service)
+    navigate('booking')
+  }
+
+  const handleBookingComplete = (appt: Appointment) => {
+    setAppointments((prev) => [...prev, appt])
+  }
+
+  const handleAdminLogin = (password: string): boolean => {
+    if (password === 'admin123') {
+      setIsAdminLoggedIn(true)
+      navigate('admin-dashboard')
+      return true
+    }
+    return false
+  }
+
+  const handleLogout = () => {
+    setIsAdminLoggedIn(false)
+    navigate('home')
+  }
+
+  const handleUpdateAppointment = (id: string, updates: Partial<Appointment>) => {
+    setAppointments((prev) => prev.map((a) => (a.id === id ? { ...a, ...updates } : a)))
+  }
+
+  const handleAnswerQuestion = (id: string, answer: string) => {
+    setQuestions((prev) =>
+      prev.map((q) => (q.id === id ? { ...q, answer, status: 'respondido' as const } : q))
+    )
+  }
+
+  const handleAddQuestion = (question: ClientQuestion) => {
+    setQuestions((prev) => [...prev, question])
+  }
+
+  const pendingQuestionsCount = questions.filter((q) => q.status === 'pendente').length
+  const popularServices = services.filter((s) => s.popular).slice(0, 3)
+
+  const isClientView = CLIENT_VIEWS.includes(view as ClientView)
+
+  // Admin login page (standalone)
+  if (view === 'admin-login') {
+    return (
+      <Login
+        onLogin={handleAdminLogin}
+        onBack={() => navigate('home')}
+      />
+    )
+  }
+
+  // Admin area
+  if (!isClientView) {
+    if (!isAdminLoggedIn) {
+      return <Login onLogin={handleAdminLogin} onBack={() => navigate('home')} />
+    }
+
+    return (
+      <AdminLayout
+        currentView={view as AdminView}
+        navigate={(v) => navigate(v)}
+        onLogout={handleLogout}
+        pendingCount={pendingQuestionsCount}
+      >
+        {view === 'admin-dashboard' && (
+          <Dashboard
+            appointments={appointments}
+            navigate={(v) => navigate(v)}
+            onSelectAppointment={(id) => {
+              setSelectedAppointmentId(id)
+              navigate('admin-schedule')
+            }}
+          />
+        )}
+        {view === 'admin-schedule' && (
+          <Schedule
+            appointments={appointments}
+            services={services}
+            onUpdateAppointment={handleUpdateAppointment}
+            onAddAppointment={(appt) => setAppointments((prev) => [...prev, appt])}
+            selectedAppointmentId={selectedAppointmentId}
+            onSelectAppointment={setSelectedAppointmentId}
+          />
+        )}
+        {view === 'admin-manage-services' && (
+          <ManageServices services={services} onUpdateServices={setServices} />
+        )}
+        {view === 'admin-questions' && (
+          <ClientQuestions questions={questions} onAnswer={handleAnswerQuestion} />
+        )}
+        {view === 'admin-reviews' && <Reviews />}
+      </AdminLayout>
+    )
+  }
+
+  // Client area
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <ClientLayout
+      currentView={view as ClientView}
+      navigate={(v) => navigate(v)}
+      onAdminClick={() => navigate('admin-login')}
+    >
+      {view === 'home' && (
+        <Home
+          navigate={(v) => navigate(v)}
+          onServiceSelect={handleServiceSelect}
+          popularServices={popularServices}
+        />
+      )}
+      {view === 'services' && (
+        <Services services={services} onSelect={handleServiceSelect} />
+      )}
+      {view === 'booking' && (
+        <Booking
+          services={services}
+          initialService={selectedService}
+          appointments={appointments}
+          onComplete={(appt) => {
+            handleBookingComplete(appt)
+            setSelectedService(null)
+          }}
+          onBack={() => navigate('services')}
+          onHome={() => navigate('home')}
+        />
+      )}
+      {view === 'questions' && <Questions onSubmit={handleAddQuestion} />}
+    </ClientLayout>
   )
 }
-
-export default App

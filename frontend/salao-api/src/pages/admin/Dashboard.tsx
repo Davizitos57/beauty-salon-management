@@ -1,0 +1,191 @@
+import type { Appointment, AdminView } from '../../types'
+import { StatusBadge, Avatar } from '../../components/ui'
+
+interface DashboardProps {
+  appointments: Appointment[]
+  navigate: (view: AdminView) => void
+  onSelectAppointment: (id: string) => void
+}
+
+export default function Dashboard({ appointments, navigate, onSelectAppointment }: DashboardProps) {
+  const today = new Date().toISOString().split('T')[0]
+
+  const todayAppointments = appointments
+    .filter((a) => a.date === today && a.status !== 'cancelado')
+    .sort((a, b) => a.time.localeCompare(b.time))
+
+  const now = new Date()
+  const startOfWeek = new Date(now)
+  const dow = now.getDay()
+  startOfWeek.setDate(now.getDate() - (dow === 0 ? 6 : dow - 1))
+  startOfWeek.setHours(0, 0, 0, 0)
+  const endOfWeek = new Date(startOfWeek)
+  endOfWeek.setDate(startOfWeek.getDate() + 6)
+
+  const weekAppointments = appointments.filter((a) => {
+    const d = new Date(a.date + 'T00:00:00')
+    return d >= startOfWeek && d <= endOfWeek && a.status !== 'cancelado'
+  })
+
+  const pendingCount = appointments.filter((a) => a.status === 'agendado').length
+  const weekRevenue = weekAppointments
+    .filter((a) => a.status === 'concluido' || a.status === 'confirmado')
+    .reduce((sum, a) => sum + a.service.price, 0)
+
+  const statusCounts = (
+    ['agendado', 'confirmado', 'concluido', 'cancelado', 'reagendado'] as const
+  ).map((status) => ({
+    status,
+    count: appointments.filter((a) => a.status === status).length,
+  }))
+
+  return (
+    <div className="p-4 md:p-6 max-w-5xl mx-auto">
+      <div className="mb-6">
+        <h1
+          className="text-2xl font-semibold text-foreground"
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          Dashboard
+        </h1>
+        <p className="text-muted-foreground text-sm mt-0.5 capitalize">
+          {new Date().toLocaleDateString('pt-BR', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+          })}
+        </p>
+      </div>
+
+      {/* Stats grid */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        {[
+          {
+            label: 'Hoje',
+            value: todayAppointments.length,
+            sub: 'atendimentos',
+            color: 'text-info',
+          },
+          {
+            label: 'Esta semana',
+            value: weekAppointments.length,
+            sub: 'atendimentos',
+            color: 'text-primary',
+          },
+          {
+            label: 'Pendentes',
+            value: pendingCount,
+            sub: 'aguardando confirmação',
+            color: 'text-warning-foreground',
+          },
+          {
+            label: 'Receita semanal',
+            value: `R$ ${weekRevenue.toFixed(0)}`,
+            sub: 'confirmados + concluídos',
+            color: 'text-success',
+          },
+        ].map(({ label, value, sub, color }) => (
+          <div key={label} className="bg-card border border-border rounded-xl p-4 md:p-5">
+            <div className="text-xs text-muted-foreground font-medium mb-1">{label}</div>
+            <div className={`text-2xl font-bold mb-0.5 ${color}`}>{value}</div>
+            <div className="text-xs text-muted-foreground">{sub}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid md:grid-cols-3 gap-6">
+        {/* Today's agenda */}
+        <div className="md:col-span-2">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-semibold text-foreground">Agenda de Hoje</h2>
+            <button
+              onClick={() => navigate('admin-schedule')}
+              className="text-sm text-primary hover:underline"
+            >
+              Ver completa →
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            {todayAppointments.length === 0 ? (
+              <div className="bg-card border border-border rounded-xl p-10 text-center">
+                <div className="text-muted-foreground text-sm">
+                  Nenhum atendimento agendado para hoje.
+                </div>
+              </div>
+            ) : (
+              todayAppointments.map((appt) => (
+                <button
+                  key={appt.id}
+                  onClick={() => onSelectAppointment(appt.id)}
+                  className="w-full text-left bg-card border border-border rounded-xl p-4 hover:shadow-sm hover:border-primary/30 transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="text-center min-w-[52px] shrink-0">
+                      <div className="text-base font-bold text-foreground">{appt.time}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {appt.service.duration < 60
+                          ? `${appt.service.duration}m`
+                          : `${Math.floor(appt.service.duration / 60)}h`}
+                      </div>
+                    </div>
+                    <div className="w-px h-10 bg-border shrink-0" />
+                    <Avatar name={appt.clientName} size="sm" />
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-sm text-foreground truncate">
+                        {appt.clientName}
+                      </div>
+                      <div className="text-xs text-muted-foreground truncate">{appt.service.name}</div>
+                    </div>
+                    <StatusBadge status={appt.status} />
+                  </div>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* Sidebar */}
+        <div className="space-y-4">
+          {/* Status overview */}
+          <div>
+            <h2 className="font-semibold text-foreground mb-3">Resumo por Status</h2>
+            <div className="bg-card border border-border rounded-xl p-5 space-y-3">
+              {statusCounts.map(({ status, count }) => (
+                <div key={status} className="flex items-center justify-between">
+                  <StatusBadge status={status} />
+                  <span className="font-semibold text-foreground">{count}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Quick links */}
+          <div className="space-y-2">
+            <button
+              onClick={() => navigate('admin-questions')}
+              className="w-full text-left bg-card border border-border rounded-xl p-4 hover:border-primary/30 transition-colors group"
+            >
+              <div className="font-medium text-sm text-foreground group-hover:text-primary transition-colors">
+                Dúvidas Pendentes
+              </div>
+              <div className="text-xs text-muted-foreground mt-0.5">
+                Ver mensagens das clientes
+              </div>
+            </button>
+            <button
+              onClick={() => navigate('admin-reviews')}
+              className="w-full text-left bg-card border border-border rounded-xl p-4 hover:border-primary/30 transition-colors group"
+            >
+              <div className="font-medium text-sm text-foreground group-hover:text-primary transition-colors">
+                Avaliações Recentes
+              </div>
+              <div className="text-xs text-muted-foreground mt-0.5">4.9 ★ · 128 avaliações</div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

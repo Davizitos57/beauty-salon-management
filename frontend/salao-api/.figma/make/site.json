@@ -1,0 +1,10 @@
+{
+  "description": "Enables clients to easily book beauty salon services via a sleek, mobile-friendly interface while admins manage schedules, services, and client inquiries efficiently.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
