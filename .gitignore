@@ -1,3 +1,4 @@
 .vscode
 .idea
-frontend/salao-api/node_modules
+.github
+.env
