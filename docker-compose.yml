@@ -1,0 +1,82 @@
+services:
+  postgres: 
+    image: postgres:17-alpine 
+    container_name: salao-postgres
+    restart: unless-stopped
+
+    environment: 
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+    ports: 
+      - "${POSTGRES_PORT}:5432"
+
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s 
+      timeout: 5s
+      retries: 10
+    
+    networks:
+      - salao-network 
+    
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile 
+    container_name: salao-backend
+    restart: unless-stopped
+
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: ${SPRING_JPA_HIBERNATE_DDL_AUTO}
+
+    ports:
+      - "${BACKEND_PORT}:8081"
+    
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    networks:
+      - salao-network
+
+  frontend:
+    build:
+      context: ./frontend/salao-api
+      dockerfile: Dockerfile
+    container_name: salao-frontend
+    restart: unless-stopped
+
+    environment:
+      VITE_API_URL: ${VITE_API_URL}
+
+    ports:
+      - "${FRONTEND_PORT}:5173"
+
+    volumes:
+      - ./frontend/salao-api:/app
+      - /app/node_modules
+
+    depends_on:
+      - backend
+    
+    networks:
+      - salao-network
+
+volumes:
+  postgres-data:
+
+networks:
+  salao-network:
+    driver: bridge 
+    
+
+
+      
