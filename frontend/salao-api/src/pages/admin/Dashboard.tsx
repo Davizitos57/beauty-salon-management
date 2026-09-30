@@ -1,5 +1,6 @@
-import type { Appointment, AdminView } from '../../types'
+import type { AdminView } from '../../types'
 import { StatusBadge, Avatar } from '../../components/ui'
+import { Appointment } from '@/interfaces/Appointment'
 
 interface DashboardProps {
   appointments: Appointment[]
@@ -131,10 +132,10 @@ export default function Dashboard({ appointments, navigate, onSelectAppointment 
                       </div>
                     </div>
                     <div className="w-px h-10 bg-border shrink-0" />
-                    <Avatar name={appt.clientName} size="sm" />
+                    <Avatar name={appt.client.name} size="sm" />
                     <div className="flex-1 min-w-0">
                       <div className="font-medium text-sm text-foreground truncate">
-                        {appt.clientName}
+                        {appt.client.name}
                       </div>
                       <div className="text-xs text-muted-foreground truncate">{appt.service.name}</div>
                     </div>
