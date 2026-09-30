@@ -16,7 +16,7 @@ export interface Appointment {
   clientName: string
   clientPhone: string
   clientEmail: string
-  service: Service
+  service: Service | any
   date: string
   time: string
   status: AppointmentStatus
