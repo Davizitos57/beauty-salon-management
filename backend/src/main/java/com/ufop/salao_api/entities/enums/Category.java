@@ -3,7 +3,8 @@ package com.ufop.salao_api.entities.enums;
 public enum Category {
     HAIR("Cabelo"),
     NAILS("Unhas"),
-    AESTHETIC("Estética");
+    AESTHETIC("Estética"),
+    EYEBROW("Sobrancelhas");
 
     private String name;
 

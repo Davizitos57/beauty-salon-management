@@ -7,7 +7,9 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.UUID;
 
 @Entity
@@ -33,8 +35,9 @@ public class Appointment {
     @JoinColumn(name = "professional_id")
     private Professional professional;
 
-    private LocalDateTime startDateTime;
-    private LocalDateTime endDateTime;
+    private LocalDate date;
+    private LocalTime startDateTime;
+    private LocalTime endDateTime;
     private String generalObservation;
 
     @CreationTimestamp
@@ -46,11 +49,12 @@ public class Appointment {
     private LocalDateTime lastUpdateAt;
     private AppointmentStatus status = AppointmentStatus.SCHEDULED;
 
-    public Appointment(String reservationCode, Client client, Service service, Professional professional, LocalDateTime startDateTime, LocalDateTime endDateTime, String generalObservation) {
+    public Appointment(String reservationCode, Client client, Service service, Professional professional, LocalDate date, LocalTime startDateTime, LocalTime endDateTime, String generalObservation) {
         this.reservationCode = reservationCode;
         this.client = client;
         this.service = service;
         this.professional = professional;
+        this.date = date;
         this.startDateTime = startDateTime;
         this.endDateTime = endDateTime;
         this.generalObservation = generalObservation;

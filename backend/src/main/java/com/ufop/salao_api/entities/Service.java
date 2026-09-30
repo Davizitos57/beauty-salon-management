@@ -5,8 +5,6 @@ import jakarta.persistence.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.Duration;
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
@@ -22,7 +20,9 @@ public class Service {
     private String description;
     private String observations;
     private Double price;
-    private Duration duration;
+    private Integer duration;
+
+    @Enumerated(EnumType.STRING)
     private Category category;
     private boolean isPopular = false;
     private boolean active = true;

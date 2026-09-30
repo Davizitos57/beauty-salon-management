@@ -10,7 +10,7 @@ import java.util.UUID;
 @Entity
 @Data
 @NoArgsConstructor
-public class ProfissionalService {
+public class ProfessionalService {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
