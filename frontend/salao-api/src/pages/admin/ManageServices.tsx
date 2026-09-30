@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import type { Service } from '../../types'
 import { Button, Input, Textarea, Badge } from '../../components/ui'
 import { BUSINESS_HOURS } from '../../data'
+import { Service } from '@/interfaces/Service'
 
 interface ManageServicesProps {
-  services: Service[]
-  onUpdateServices: (services: Service[]) => void
+  services: Service[] | undefined
+  onUpdateServices: (services: Service[]| undefined) => void
 }
 
 interface ServiceFormData {
@@ -22,7 +22,7 @@ const EMPTY_FORM: ServiceFormData = {
   description: '',
   price: '',
   duration: '',
-  category: 'Cabelo',
+  category: 'HAIR',
   popular: false,
 }
 
@@ -71,10 +71,12 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
           id: `s${Date.now()}`,
           name: form.name,
           description: form.description,
+          observations: '',
           price: Number(form.price),
           duration: Number(form.duration),
           category: form.category,
           popular: form.popular,
+          active: true,
         },
       ])
     }
