@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import type { Service } from '../../types'
 import { Button } from '../../components/ui'
+import { Service } from '@/interfaces/Service'
+import { categories, translatedCategories } from '@/interfaces/Category'
 
 interface ServicesProps {
   services: Service[]
@@ -8,11 +9,9 @@ interface ServicesProps {
 }
 
 export default function Services({ services, onSelect }: ServicesProps) {
-  const [activeCategory, setActiveCategory] = useState<string>('Todos')
+  const [activeCategory, setActiveCategory] = useState<string>("ALL");
 
-  const categories = ['Todos', 'Cabelo', 'Unhas', 'Estética']
-  const filtered =
-    activeCategory === 'Todos' ? services : services.filter((s) => s.category === activeCategory)
+  const filtered = activeCategory === 'ALL' ? services : services.filter((s) => s.category === activeCategory)
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-10">
@@ -39,7 +38,7 @@ export default function Services({ services, onSelect }: ServicesProps) {
                   : 'bg-muted text-muted-foreground hover:bg-secondary hover:text-foreground'
               }`}
             >
-              {cat}
+              {translatedCategories[cat]}
             </button>
           ))}
         </div>

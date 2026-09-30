@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import type { Appointment, AppointmentStatus, Service } from '../../types'
+import type { AppointmentStatus } from '../../types'
 import { StatusBadge, Button, Avatar, Input, Textarea } from '../../components/ui'
 import { TIME_SLOTS, UNAVAILABLE_SLOTS } from '../../data'
+import { Service } from '@/interfaces/Service'
+import { Appointment } from '@/interfaces/Appointment'
 
 interface ScheduleProps {
   appointments: Appointment[]
-  services: Service[]
+  services: Service[] | undefined
   onUpdateAppointment: (id: string, updates: Partial<Appointment>) => void
   onAddAppointment: (appointment: Appointment) => void
   selectedAppointmentId: string | null
@@ -134,15 +136,16 @@ function NewAppointmentPanel({
     const service = services.find((s) => s.id === form.serviceId)!
     onAdd({
       id: `a${Date.now()}`,
-      clientName: form.clientName,
-      clientPhone: form.clientPhone,
-      clientEmail: form.clientEmail,
+      client: {
+        name: form.clientName,
+        cellphoneNumber: form.clientPhone,
+        email: form.clientEmail,
+      }, 
       service,
       date: form.date,
       time: form.time,
       status: 'confirmado',
-      notes: form.notes || undefined,
-      createdAt: new Date().toISOString(),
+      observations: form.notes,
     })
     setSaving(false)
     onClose()
@@ -343,7 +346,7 @@ function DetailPanel({ appointment, services, appointments, onUpdate, onClose }:
   const [newDate, setNewDate] = useState('')
   const [newTime, setNewTime] = useState('')
   const [editMode, setEditMode] = useState(false)
-  const [editNotes, setEditNotes] = useState(appointment.notes || '')
+  const [editNotes, setEditNotes] = useState(appointment.observations || '')
 
   const getAvailableSlots = (dateStr: string) => {
     const taken = new Set([
@@ -357,14 +360,14 @@ function DetailPanel({ appointment, services, appointments, onUpdate, onClose }:
 
   const handleReschedule = () => {
     if (!newDate || !newTime) return
-    onUpdate(appointment.id, { date: newDate, time: newTime, status: 'reagendado' })
+    onUpdate(appointment.id!, { date: newDate, time: newTime, status: 'reagendado' })
     setRescheduleMode(false)
     setNewDate('')
     setNewTime('')
   }
 
   const handleSaveNotes = () => {
-    onUpdate(appointment.id, { notes: editNotes || undefined })
+    onUpdate(appointment.id, { observations: editNotes || undefined })
     setEditMode(false)
   }
 
@@ -390,12 +393,12 @@ function DetailPanel({ appointment, services, appointments, onUpdate, onClose }:
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {/* Client */}
         <div className="flex items-center gap-3 p-3 bg-secondary rounded-xl">
-          <Avatar name={appointment.clientName} size="lg" />
+          <Avatar name={appointment.client.name} size="lg" />
           <div className="min-w-0">
-            <div className="font-semibold text-foreground truncate">{appointment.clientName}</div>
-            <div className="text-sm text-muted-foreground">{appointment.clientPhone}</div>
-            {appointment.clientEmail && (
-              <div className="text-xs text-muted-foreground truncate">{appointment.clientEmail}</div>
+            <div className="font-semibold text-foreground truncate">{appointment.client.name}</div>
+            <div className="text-sm text-muted-foreground">{appointment.client.cellphoneNumber}</div>
+            {appointment.client.email && (
+              <div className="text-xs text-muted-foreground truncate">{appointment.client.email}</div>
             )}
           </div>
         </div>
@@ -432,7 +435,7 @@ function DetailPanel({ appointment, services, appointments, onUpdate, onClose }:
             <button
               onClick={() => {
                 setEditMode(!editMode)
-                setEditNotes(appointment.notes || '')
+                setEditNotes(appointment.observations || '')
               }}
               className="text-xs text-primary hover:underline"
             >
@@ -454,7 +457,7 @@ function DetailPanel({ appointment, services, appointments, onUpdate, onClose }:
             </div>
           ) : (
             <p className="text-sm text-foreground">
-              {appointment.notes || (
+              {appointment.observations || (
                 <span className="text-muted-foreground italic">Sem observações</span>
               )}
             </p>
@@ -812,10 +815,10 @@ export default function Schedule({
                           </div>
                         </div>
                         <div className="w-px h-10 bg-border shrink-0" />
-                        <Avatar name={appt.clientName} size="sm" />
+                        <Avatar name={appt.client.name} size="sm" />
                         <div className="flex-1 min-w-0">
                           <div className="font-medium text-sm text-foreground truncate">
-                            {appt.clientName}
+                            {appt.client.name}
                           </div>
                           <div className="text-xs text-muted-foreground truncate">
                             {appt.service.name} · R$ {appt.service.price.toFixed(0)}
@@ -823,7 +826,7 @@ export default function Schedule({
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <StatusBadge status={appt.status} />
-                          {appt.notes && (
+                          {appt.observations && (
                             <span title="Tem observações" className="text-muted-foreground">
                               <svg className="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" />
@@ -909,7 +912,7 @@ export default function Schedule({
                                   }`}
                                 >
                                   <div className="font-semibold">{appt.time}</div>
-                                  <div className="truncate">{appt.clientName.split(' ')[0]}</div>
+                                  <div className="truncate">{appt.client.name.split(' ')[0]}</div>
                                 </div>
                               </button>
                             ))}
@@ -930,7 +933,7 @@ export default function Schedule({
         <div className="w-full md:w-80 bg-card border-l border-border flex flex-col shrink-0 overflow-hidden">
           {panelMode === 'new-appointment' && (
             <NewAppointmentPanel
-              services={services}
+              services={services ?? []}
               appointments={appointments}
               defaultDate={selectedDate}
               onAdd={(appt) => {
@@ -944,7 +947,7 @@ export default function Schedule({
           {panelMode === 'detail' && selectedAppointment && (
             <DetailPanel
               appointment={selectedAppointment}
-              services={services}
+              services={services?? []}
               appointments={appointments}
               onUpdate={onUpdateAppointment}
               onClose={closePanel}
