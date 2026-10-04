@@ -1,16 +1,25 @@
 package com.ufop.salao_api.entities;
 
-import com.ufop.salao_api.entities.enums.AppointmentStatus;
-import jakarta.persistence.*;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.UUID;
+
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
+import com.ufop.salao_api.entities.enums.AppointmentStatus;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "appointments")
@@ -29,7 +38,7 @@ public class Appointment {
 
     @ManyToOne
     @JoinColumn(name = "service_id")
-    private Service service;
+    private SalonService service;
 
     @ManyToOne
     @JoinColumn(name = "professional_id")
@@ -49,7 +58,7 @@ public class Appointment {
     private LocalDateTime lastUpdateAt;
     private AppointmentStatus status = AppointmentStatus.SCHEDULED;
 
-    public Appointment(String reservationCode, Client client, Service service, Professional professional, LocalDate date, LocalTime startDateTime, LocalTime endDateTime, String generalObservation) {
+    public Appointment(String reservationCode, Client client, SalonService service, Professional professional, LocalDate date, LocalTime startDateTime, LocalTime endDateTime, String generalObservation) {
         this.reservationCode = reservationCode;
         this.client = client;
         this.service = service;

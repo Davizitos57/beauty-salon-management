@@ -1,14 +1,15 @@
 package com.ufop.salao_api.controllers;
 
-import com.ufop.salao_api.entities.Service;
-import com.ufop.salao_api.repositories.ServiceRepository;
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
+import com.ufop.salao_api.entities.SalonService;
+import com.ufop.salao_api.repositories.ServiceRepository;
 
 @RestController
 @RequestMapping("/services")
@@ -18,8 +19,8 @@ public class ServiceController {
     ServiceRepository serviceRepository;
 
     @GetMapping
-    ResponseEntity<List<Service>> findAllService() {
-        List<Service> services = serviceRepository.findAll();
+    ResponseEntity<List<SalonService>> findAllService() {
+        List<SalonService> services = serviceRepository.findAll();
         return ResponseEntity.ok(services);
     }
 }

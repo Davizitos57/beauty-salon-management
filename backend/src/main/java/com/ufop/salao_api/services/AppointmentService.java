@@ -1,11 +1,5 @@
 package com.ufop.salao_api.services;
 
-import com.ufop.salao_api.controllers.payloads.appointment.AppointmentRequest;
-import com.ufop.salao_api.controllers.payloads.appointment.AvailabilityResponse;
-import com.ufop.salao_api.entities.*;
-import com.ufop.salao_api.repositories.*;
-import org.springframework.beans.factory.annotation.Autowired;
-
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -15,7 +9,24 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-@org.springframework.stereotype.Service
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import com.ufop.salao_api.controllers.payloads.appointment.AppointmentRequest;
+import com.ufop.salao_api.controllers.payloads.appointment.AvailabilityResponse;
+import com.ufop.salao_api.entities.Appointment;
+import com.ufop.salao_api.entities.Client;
+import com.ufop.salao_api.entities.Professional;
+import com.ufop.salao_api.entities.ProfessionalService;
+import com.ufop.salao_api.entities.SalonService;
+import com.ufop.salao_api.entities.Schedule;
+import com.ufop.salao_api.repositories.AppointmentRepository;
+import com.ufop.salao_api.repositories.ProfessionalRepository;
+import com.ufop.salao_api.repositories.ProfessionalServiceRepository;
+import com.ufop.salao_api.repositories.ScheduleRepository;
+import com.ufop.salao_api.repositories.ServiceRepository;
+
+@Service
 public class AppointmentService {
 
     @Autowired
@@ -37,11 +48,11 @@ public class AppointmentService {
     private ScheduleRepository scheduleRepository;
 
     public Appointment createAppointment(AppointmentRequest request) {
-        Optional<Service> optionalService = serviceRepository.findById(UUID.fromString(request.serviceId()));
+        Optional<SalonService> optionalService = serviceRepository.findById(UUID.fromString(request.serviceId()));
         if (optionalService.isEmpty()) {
             throw new RuntimeException("O service selecionado não foi encontrado!");
         }
-        Service service = optionalService.get();
+        SalonService service = optionalService.get();
         Client client = clientService.findOrCreateClient(request.client());
 
         String reservationCode = ReservationCodeGenerator.generate();
@@ -53,7 +64,7 @@ public class AppointmentService {
     }
 
     public AvailabilityResponse getAvailableTimes(UUID serviceId, LocalDate date) {
-        Service service = serviceRepository.findById(serviceId).orElseThrow(() -> new RuntimeException("Service not found"));
+        SalonService service = serviceRepository.findById(serviceId).orElseThrow(() -> new RuntimeException("Service not found"));
 
         int durationMinutes = service.getDuration();
         DayOfWeek dayOfWeek = date.getDayOfWeek();
