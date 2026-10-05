@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.ufop.salao_api.controllers.payloads.appointment.AppointmentRequest;
 import com.ufop.salao_api.controllers.payloads.appointment.AvailabilityResponse;
@@ -47,11 +48,17 @@ public class AppointmentService {
     @Autowired
     private ScheduleRepository scheduleRepository;
 
+    @Autowired
+    private AppointmentHistoryService appointmentHistoryService;
+
+    @Transactional
     public Appointment createAppointment(AppointmentRequest request) {
         Optional<SalonService> optionalService = serviceRepository.findById(UUID.fromString(request.serviceId()));
+
         if (optionalService.isEmpty()) {
             throw new RuntimeException("O service selecionado não foi encontrado!");
         }
+
         SalonService service = optionalService.get();
         Client client = clientService.findOrCreateClient(request.client());
 
@@ -59,8 +66,13 @@ public class AppointmentService {
         ProfessionalService professionalService = professionalServiceRepository.findByServiceId(service.getId()).getFirst();
 
         LocalTime endTime = request.startTime().plusMinutes(service.getDuration());
+
         Appointment appointment = new Appointment(reservationCode, client, service, professionalService.getProfessional(), request.date(), request.startTime(), endTime, request.observations());
-        return repository.save(appointment);
+
+        Appointment savedAppointment = repository.save(appointment);
+        appointmentHistoryService.registrarCriacao(savedAppointment);
+
+        return savedAppointment;
     }
 
     public AvailabilityResponse getAvailableTimes(UUID serviceId, LocalDate date) {
@@ -70,12 +82,10 @@ public class AppointmentService {
         DayOfWeek dayOfWeek = date.getDayOfWeek();
 
         List<ProfessionalService> professionalServices = professionalServiceRepository.findByServiceId(serviceId);
-
         List<LocalTime> availableTimes = new ArrayList<>();
 
         for (ProfessionalService professionalService : professionalServices) {
             Professional professional = professionalService.getProfessional();
-
             UUID professionalId = professional.getId();
             List<Schedule> schedules = scheduleRepository.findByProfessionalIdAndDayOfWeek(professionalId, dayOfWeek);
 
@@ -90,11 +100,9 @@ public class AppointmentService {
 
                 LocalTime start = schedule.getStartTime();
                 LocalTime end = schedule.getEndTime();
-
                 LocalTime current = start;
 
                 while (!current.plusMinutes(durationMinutes).isAfter(end)) {
-
                     LocalDateTime appointmentStart = LocalDateTime.of(date, current);
                     LocalDateTime appointmentEnd = appointmentStart.plusMinutes(durationMinutes);
 
@@ -115,5 +123,4 @@ public class AppointmentService {
     private boolean hasAppointmentConflict(UUID professionalId, LocalDateTime start, LocalDateTime end, LocalDate date) {
         return !repository.findByProfessionalIdAndStartDateTimeLessThanAndEndDateTimeGreaterThanAndDateEquals(professionalId, LocalTime.of(end.getHour(), end.getMinute()), LocalTime.of(start.getHour(), start.getMinute()), date).isEmpty();
     }
-
 }

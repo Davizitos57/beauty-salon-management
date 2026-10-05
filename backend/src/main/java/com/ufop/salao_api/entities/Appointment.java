@@ -12,6 +12,8 @@ import com.ufop.salao_api.entities.enums.AppointmentStatus;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -56,6 +58,9 @@ public class Appointment {
     @UpdateTimestamp
     @Column(nullable = false)
     private LocalDateTime lastUpdateAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private AppointmentStatus status = AppointmentStatus.SCHEDULED;
 
     public Appointment(String reservationCode, Client client, SalonService service, Professional professional, LocalDate date, LocalTime startDateTime, LocalTime endDateTime, String generalObservation) {
