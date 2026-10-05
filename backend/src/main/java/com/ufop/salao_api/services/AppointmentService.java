@@ -21,6 +21,8 @@ import com.ufop.salao_api.entities.Professional;
 import com.ufop.salao_api.entities.ProfessionalService;
 import com.ufop.salao_api.entities.SalonService;
 import com.ufop.salao_api.entities.Schedule;
+import com.ufop.salao_api.entities.enums.AppointmentStatus;
+import com.ufop.salao_api.exception.RecursoNaoEncontradoException;
 import com.ufop.salao_api.repositories.AppointmentRepository;
 import com.ufop.salao_api.repositories.ProfessionalRepository;
 import com.ufop.salao_api.repositories.ProfessionalServiceRepository;
@@ -75,6 +77,7 @@ public class AppointmentService {
         return savedAppointment;
     }
 
+    @Transactional (readOnly = true)
     public AvailabilityResponse getAvailableTimes(UUID serviceId, LocalDate date) {
         SalonService service = serviceRepository.findById(serviceId).orElseThrow(() -> new RuntimeException("Service not found"));
 
@@ -122,5 +125,23 @@ public class AppointmentService {
 
     private boolean hasAppointmentConflict(UUID professionalId, LocalDateTime start, LocalDateTime end, LocalDate date) {
         return !repository.findByProfessionalIdAndStartDateTimeLessThanAndEndDateTimeGreaterThanAndDateEquals(professionalId, LocalTime.of(end.getHour(), end.getMinute()), LocalTime.of(start.getHour(), start.getMinute()), date).isEmpty();
+    }
+        
+    @Transactional
+    public Appointment atualizarStatus(UUID id, AppointmentStatus novoStatus) {
+        Appointment appointment = repository.findById(id)
+            .orElseThrow(() -> new RecursoNaoEncontradoException("Agendamento não encontrado"));
+
+        AppointmentStatus statusAnterior = appointment.getStatus();
+
+        if (statusAnterior == novoStatus) {
+            throw new IllegalArgumentException("O agendamento já possui este status");
+        }
+
+        appointment.setStatus(novoStatus);
+        Appointment appointmentAtualizado = repository.save(appointment);
+        appointmentHistoryService.registrarMudancaStatus(appointmentAtualizado, statusAnterior, novoStatus);
+
+        return appointmentAtualizado;
     }
 }

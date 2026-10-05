@@ -1,6 +1,7 @@
 package com.ufop.salao_api.controllers;
 
 import com.ufop.salao_api.controllers.payloads.appointment.AppointmentRequest;
+import com.ufop.salao_api.controllers.payloads.appointment.AppointmentStatusRequest;
 import com.ufop.salao_api.controllers.payloads.appointment.AvailabilityResponse;
 import com.ufop.salao_api.entities.Appointment;
 import com.ufop.salao_api.entities.AppointmentHistory;
@@ -42,5 +43,11 @@ public class AppointmentController {
     public ResponseEntity<List<AppointmentHistory>> buscarHistorico(@PathVariable UUID id) {
         return ResponseEntity.ok(appointmentHistoryService.buscarPorAgendamento(id));
     }
+
+    //Limitar somente o admin e os profissionais envolvidos depois
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<Appointment> atualizarStatus(@PathVariable UUID id, @RequestBody AppointmentStatusRequest request) {
+        return ResponseEntity.ok(appointmentService.atualizarStatus(id, request.status()));
+    }   
 
 }
