@@ -1,0 +1,77 @@
+package com.ufop.salao_api.services;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.ufop.salao_api.entities.Appointment;
+import com.ufop.salao_api.entities.AppointmentHistory;
+import com.ufop.salao_api.entities.enums.AppointmentHistoryType;
+import com.ufop.salao_api.entities.enums.AppointmentStatus;
+import com.ufop.salao_api.exception.RecursoNaoEncontradoException;
+import com.ufop.salao_api.repositories.AppointmentHistoryRepository;
+import com.ufop.salao_api.repositories.AppointmentRepository;
+
+@Service
+public class AppointmentHistoryService {
+
+    @Autowired
+    private AppointmentHistoryRepository appointmentHistoryRepository;
+    @Autowired 
+    private AppointmentRepository appointmentRepository;
+
+    @Transactional
+    public AppointmentHistory registrarCriacao(Appointment appointment) {
+
+        AppointmentHistory history = new AppointmentHistory(appointment, AppointmentHistoryType.CREATED, null, appointment.getStatus(), 
+            null, null, appointment.getDate(), appointment.getStartDateTime(), "Agendamento criado");
+        return appointmentHistoryRepository.save(history);
+    }
+
+    @Transactional
+    public AppointmentHistory registrarMudancaStatus(Appointment appointment, AppointmentStatus previousStatus,AppointmentStatus newStatus) {
+        AppointmentHistory history = new AppointmentHistory(appointment, AppointmentHistoryType.STATUS_CHANGED, previousStatus,newStatus, null,
+            null, null, null, "Status do agendamento alterado"
+        );
+
+        return appointmentHistoryRepository.save(history);
+    }
+
+    @Transactional
+    public AppointmentHistory registrarReagendamento(Appointment appointment, AppointmentStatus previousStatus, LocalDate previousDate, LocalTime previousTime,
+        LocalDate newDate, LocalTime newTime) {
+
+        AppointmentHistory history = new AppointmentHistory(appointment, AppointmentHistoryType.RESCHEDULED, previousStatus, AppointmentStatus.RESCHEDULED, 
+                previousDate, previousTime, newDate, newTime, "Agendamento reagendado");
+
+        return appointmentHistoryRepository.save(history);
+    }
+
+    @Transactional
+    public AppointmentHistory registrarAlteracaoObservacao(Appointment appointment) {
+
+        AppointmentHistory history = new AppointmentHistory(appointment, AppointmentHistoryType.NOTES_UPDATED, null, null, null,
+                null, null, null, "Observações do agendamento alteradas");
+
+        return appointmentHistoryRepository.save(history);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AppointmentHistory> buscarPorAgendamento(UUID appointmentId) {
+        if (!appointmentRepository.existsById(appointmentId)) {
+            throw new RecursoNaoEncontradoException("Agendamento não encontrado");
+        }
+        return appointmentHistoryRepository.findByAppointmentIdOrderByChangedAtAsc(appointmentId);
+    }
+
+    @Transactional(readOnly = true)
+    public AppointmentHistory buscarPorId(UUID id) {
+        return appointmentHistoryRepository.findById(id)
+            .orElseThrow(() -> new RecursoNaoEncontradoException("Histórico de agendamento não encontrado"));
+    }
+}
