@@ -1,5 +1,15 @@
 package com.ufop.salao_api.services;
 
+import com.ufop.salao_api.controllers.payloads.appointment.AppointmentRequest;
+import com.ufop.salao_api.controllers.payloads.appointment.AvailabilityResponse;
+import com.ufop.salao_api.entities.*;
+import com.ufop.salao_api.entities.enums.AppointmentStatus;
+import com.ufop.salao_api.exception.RecursoNaoEncontradoException;
+import com.ufop.salao_api.repositories.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -8,26 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import com.ufop.salao_api.controllers.payloads.appointment.AppointmentRequest;
-import com.ufop.salao_api.controllers.payloads.appointment.AvailabilityResponse;
-import com.ufop.salao_api.entities.Appointment;
-import com.ufop.salao_api.entities.Client;
-import com.ufop.salao_api.entities.Professional;
-import com.ufop.salao_api.entities.ProfessionalService;
-import com.ufop.salao_api.entities.SalonService;
-import com.ufop.salao_api.entities.Schedule;
-import com.ufop.salao_api.entities.enums.AppointmentStatus;
-import com.ufop.salao_api.exception.RecursoNaoEncontradoException;
-import com.ufop.salao_api.repositories.AppointmentRepository;
-import com.ufop.salao_api.repositories.ProfessionalRepository;
-import com.ufop.salao_api.repositories.ProfessionalServiceRepository;
-import com.ufop.salao_api.repositories.ScheduleRepository;
-import com.ufop.salao_api.repositories.ServiceRepository;
 
 @Service
 public class AppointmentService {
@@ -53,6 +43,9 @@ public class AppointmentService {
     @Autowired
     private AppointmentHistoryService appointmentHistoryService;
 
+    @Autowired
+    AppointmentNotificationService appointmentNotificationService;
+
     @Transactional
     public Appointment createAppointment(AppointmentRequest request) {
         Optional<SalonService> optionalService = serviceRepository.findById(UUID.fromString(request.serviceId()));
@@ -73,11 +66,11 @@ public class AppointmentService {
 
         Appointment savedAppointment = repository.save(appointment);
         appointmentHistoryService.registrarCriacao(savedAppointment);
-
+        appointmentNotificationService.sendConfirmation(appointment);
         return savedAppointment;
     }
 
-    @Transactional (readOnly = true)
+    @Transactional(readOnly = true)
     public AvailabilityResponse getAvailableTimes(UUID serviceId, LocalDate date) {
         SalonService service = serviceRepository.findById(serviceId).orElseThrow(() -> new RuntimeException("Service not found"));
 
@@ -126,11 +119,11 @@ public class AppointmentService {
     private boolean hasAppointmentConflict(UUID professionalId, LocalDateTime start, LocalDateTime end, LocalDate date) {
         return !repository.findByProfessionalIdAndStartDateTimeLessThanAndEndDateTimeGreaterThanAndDateEquals(professionalId, LocalTime.of(end.getHour(), end.getMinute()), LocalTime.of(start.getHour(), start.getMinute()), date).isEmpty();
     }
-        
+
     @Transactional
     public Appointment atualizarStatus(UUID id, AppointmentStatus novoStatus) {
         Appointment appointment = repository.findById(id)
-            .orElseThrow(() -> new RecursoNaoEncontradoException("Agendamento não encontrado"));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Agendamento não encontrado"));
 
         AppointmentStatus statusAnterior = appointment.getStatus();
 
