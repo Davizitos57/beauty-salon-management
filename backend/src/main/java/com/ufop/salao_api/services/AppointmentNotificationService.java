@@ -2,29 +2,90 @@ package com.ufop.salao_api.services;
 
 import com.ufop.salao_api.entities.Appointment;
 import com.ufop.salao_api.entities.Email;
+import com.ufop.salao_api.entities.enums.AppointmentAction;
+import com.ufop.salao_api.entities.enums.StatusEmail;
 import com.ufop.salao_api.services.templates.AppointmentEmailTemplate;
-import lombok.RequiredArgsConstructor;
+import com.ufop.salao_api.services.token.AppointmentToken;
+import com.ufop.salao_api.services.token.AppointmentTokenService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.UriComponentsBuilder;
 
+@Slf4j
 @Service
-@RequiredArgsConstructor
 public class AppointmentNotificationService {
+
+    /** Rota do React que recebe o token e mostra a tela de confirmar/cancelar. */
+    static final String ACTION_PATH = "/agendamento/acao";
 
     private final EmailService emailService;
     private final AppointmentEmailTemplate emailTemplate;
+    private final AppointmentTokenService tokenService;
+    private final String frontendUrl;
 
-    public void sendConfirmation(Appointment appointment) {
+    public AppointmentNotificationService(EmailService emailService,
+                                          AppointmentEmailTemplate emailTemplate,
+                                          AppointmentTokenService tokenService,
+                                          @Value("${app.frontend-url}") String frontendUrl) {
+        this.emailService = emailService;
+        this.emailTemplate = emailTemplate;
+        this.tokenService = tokenService;
+        this.frontendUrl = frontendUrl;
+    }
 
+    /** E-mail informativo enviado logo após a criação do agendamento. */
+    public void sendCreated(Appointment appointment) {
+        if (!hasEmail(appointment)) {
+            return;
+        }
         Email email = new Email();
-
         email.setEmailTo(appointment.getClient().getEmail());
-        email.setSubject(
-                "Agendamento confirmado - Salão da Elisete"
-        );
-        email.setText(
-                emailTemplate.confirmation(appointment)
-        );
+        email.setSubject("Agendamento realizado - Salão da Elisete");
+        email.setText(emailTemplate.createdText(appointment));
+        email.setHtml(emailTemplate.createdHtml(appointment));
 
         emailService.sendEmail(email);
+    }
+
+    /**
+     * Lembrete enviado 24h antes, com os botões de confirmar e cancelar.
+     *
+     * @return {@code true} se o e-mail foi enviado com sucesso
+     */
+    public boolean sendReminder(Appointment appointment) {
+        if (!hasEmail(appointment)) {
+            return false;
+        }
+        AppointmentToken confirmToken = tokenService.generate(appointment, AppointmentAction.CONFIRM);
+        AppointmentToken cancelToken = tokenService.generate(appointment, AppointmentAction.CANCEL);
+
+        String confirmUrl = actionUrl(confirmToken);
+        String cancelUrl = actionUrl(cancelToken);
+
+        Email email = new Email();
+        email.setEmailTo(appointment.getClient().getEmail());
+        email.setSubject("Lembrete: confirme seu horário de amanhã - Salão da Elisete");
+        email.setText(emailTemplate.reminderText(appointment, confirmUrl, cancelUrl, confirmToken.expiresAt()));
+        email.setHtml(emailTemplate.reminderHtml(appointment, confirmUrl, cancelUrl, confirmToken.expiresAt()));
+
+        return emailService.sendEmail(email).getStatusEmail() == StatusEmail.SENT;
+    }
+
+    private String actionUrl(AppointmentToken token) {
+        return UriComponentsBuilder.fromUriString(frontendUrl)
+                .path(ACTION_PATH)
+                .queryParam("token", token.value())
+                .build()
+                .toUriString();
+    }
+
+    private static boolean hasEmail(Appointment appointment) {
+        String to = appointment.getClient() == null ? null : appointment.getClient().getEmail();
+        if (to == null || to.isBlank()) {
+            log.debug("Agendamento {} sem e-mail do cliente; notificação não enviada.", appointment.getReservationCode());
+            return false;
+        }
+        return true;
     }
 }

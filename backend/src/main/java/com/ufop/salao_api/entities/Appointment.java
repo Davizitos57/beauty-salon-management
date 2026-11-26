@@ -63,6 +63,9 @@ public class Appointment {
     @Column(nullable = false)
     private AppointmentStatus status = AppointmentStatus.SCHEDULED;
 
+    /** Momento em que o e-mail de lembrete (24h antes) foi enviado; nulo se ainda não foi. */
+    private LocalDateTime reminderSentAt;
+
     public Appointment(String reservationCode, Client client, SalonService service, Professional professional, LocalDate date, LocalTime startDateTime, LocalTime endDateTime, String generalObservation) {
         this.reservationCode = reservationCode;
         this.client = client;

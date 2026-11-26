@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Component;
 
 import com.ufop.salao_api.entities.Appointment;
+import com.ufop.salao_api.entities.enums.AppointmentStatus;
 
 @Component
 public interface AppointmentRepository extends JpaRepository<Appointment, UUID> {
@@ -18,5 +19,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
             LocalTime endDateTime,
             LocalTime startDateTime,
             LocalDate date
+    );
+
+    /** Candidatos ao lembrete: o filtro fino por data+horário é feito no job. */
+    List<Appointment> findByStatusAndReminderSentAtIsNullAndDateBetween(
+            AppointmentStatus status,
+            LocalDate from,
+            LocalDate to
     );
 }

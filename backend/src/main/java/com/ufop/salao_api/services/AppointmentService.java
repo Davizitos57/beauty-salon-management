@@ -66,7 +66,7 @@ public class AppointmentService {
 
         Appointment savedAppointment = repository.save(appointment);
         appointmentHistoryService.registrarCriacao(savedAppointment);
-        appointmentNotificationService.sendConfirmation(appointment);
+        appointmentNotificationService.sendCreated(savedAppointment);
         return savedAppointment;
     }
 
