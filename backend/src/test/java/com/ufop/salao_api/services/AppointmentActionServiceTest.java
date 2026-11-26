@@ -1,0 +1,113 @@
+package com.ufop.salao_api.services;
+
+import com.ufop.salao_api.controllers.payloads.action.AppointmentActionPreviewResponse;
+import com.ufop.salao_api.controllers.payloads.action.AppointmentActionResponse;
+import com.ufop.salao_api.entities.Appointment;
+import com.ufop.salao_api.entities.enums.AppointmentAction;
+import com.ufop.salao_api.entities.enums.AppointmentStatus;
+import com.ufop.salao_api.exception.AppointmentActionNotAllowedException;
+import com.ufop.salao_api.exception.InvalidTokenException;
+import com.ufop.salao_api.exception.InvalidTokenException.Reason;
+import com.ufop.salao_api.repositories.AppointmentRepository;
+import com.ufop.salao_api.services.token.AppointmentTokenService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.Optional;
+
+import static com.ufop.salao_api.support.AppointmentFixtures.appointment;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+class AppointmentActionServiceTest {
+
+    private final AppointmentTokenService tokenService = new AppointmentTokenService(
+            "uma-chave-secreta-de-teste-com-mais-de-32-bytes",
+            Clock.fixed(Instant.parse("2026-11-25T12:00:00Z"), ZoneId.of("America/Sao_Paulo")));
+    private final AppointmentRepository repository = mock(AppointmentRepository.class);
+    private final AppointmentService appointmentService = mock(AppointmentService.class);
+    private final AppointmentActionService actionService =
+            new AppointmentActionService(tokenService, repository, appointmentService);
+
+    private Appointment appointment;
+
+    @BeforeEach
+    void setUp() {
+        appointment = appointment(LocalDate.of(2026, 11, 26), LocalTime.of(14, 30));
+        when(repository.findById(appointment.getId())).thenReturn(Optional.of(appointment));
+        when(appointmentService.atualizarStatus(any(), any())).thenAnswer(inv -> {
+            appointment.setStatus(inv.getArgument(1));
+            return appointment;
+        });
+    }
+
+    private String token(AppointmentAction action) {
+        return tokenService.generate(appointment, action).value();
+    }
+
+    @Test
+    void previewNaoAlteraOStatus() {
+        AppointmentActionPreviewResponse preview = actionService.preview(token(AppointmentAction.CONFIRM));
+
+        assertThat(preview.action()).isEqualTo(AppointmentAction.CONFIRM);
+        assertThat(preview.allowed()).isTrue();
+        assertThat(preview.reservationCode()).isEqualTo("AGD-ABC234");
+        verifyNoInteractions(appointmentService);
+    }
+
+    @Test
+    void confirmarMudaParaConfirmed() {
+        AppointmentActionResponse response = actionService.execute(token(AppointmentAction.CONFIRM));
+
+        assertThat(response.status()).isEqualTo(AppointmentStatus.CONFIRMED);
+        verify(appointmentService).atualizarStatus(appointment.getId(), AppointmentStatus.CONFIRMED);
+    }
+
+    @Test
+    void segundaConfirmacaoEhRejeitada() {
+        String token = token(AppointmentAction.CONFIRM);
+        actionService.execute(token);
+
+        assertThatThrownBy(() -> actionService.execute(token))
+                .isInstanceOf(AppointmentActionNotAllowedException.class);
+        assertThat(actionService.preview(token).allowed()).isFalse();
+    }
+
+    @Test
+    void cancelarAposConfirmarEhPermitido() {
+        String cancel = token(AppointmentAction.CANCEL);
+        actionService.execute(token(AppointmentAction.CONFIRM));
+
+        AppointmentActionResponse response = actionService.execute(cancel);
+
+        assertThat(response.status()).isEqualTo(AppointmentStatus.DENIED);
+    }
+
+    @Test
+    void tokenDeAgendamentoReagendadoEhRejeitado() {
+        String token = token(AppointmentAction.CONFIRM);
+        appointment.setDate(LocalDate.of(2026, 11, 27));
+
+        assertThatThrownBy(() -> actionService.execute(token))
+                .isInstanceOf(InvalidTokenException.class)
+                .extracting("reason").isEqualTo(Reason.STALE);
+        verify(appointmentService, never()).atualizarStatus(any(), any());
+    }
+
+    @Test
+    void tokenDeAgendamentoInexistenteEhRejeitado() {
+        String token = token(AppointmentAction.CANCEL);
+        when(repository.findById(appointment.getId())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> actionService.preview(token))
+                .isInstanceOf(InvalidTokenException.class)
+                .extracting("reason").isEqualTo(Reason.STALE);
+    }
+}
