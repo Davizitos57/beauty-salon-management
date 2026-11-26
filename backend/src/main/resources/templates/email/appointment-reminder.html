@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<!-- Lembrete enviado 24h antes, com botões de confirmar/cancelar (links válidos por 12h). -->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email/layout :: layout(preheader=${'Confirme sua presença no Salão da Elisete: ' + date + ' às ' + timeRange}, content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+
+    <table th:replace="~{email/layout :: pill('Lembrete do seu horário')}"></table>
+
+    <h1 class="title" style="margin:20px 0 12px 0; font-family:'Playfair Display', Georgia, 'Times New Roman', serif; font-size:34px; line-height:40px; font-weight:600; color:#202718;">
+        Seu horário é <span style="color:#5F7426;">amanhã</span>
+    </h1>
+
+    <p style="margin:0 0 24px 0; font-size:16px; line-height:26px; color:#5F6B52;">
+        Olá, <strong style="color:#202718;" th:text="${clientName}">Cliente</strong>! Passando para lembrar do seu
+        atendimento no Salão da Elisete. Confirme sua presença ou, se não puder vir, cancele para
+        liberarmos o horário.
+    </p>
+
+    <table th:replace="~{email/layout :: details}"></table>
+
+    <!-- Botões -->
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:28px;">
+        <tr>
+            <td>
+                <table role="presentation" class="btn-table" align="left" cellpadding="0" cellspacing="0" border="0" style="margin:0 12px 12px 0;">
+                    <tr>
+                        <td align="center" bgcolor="#4C5F1D" style="background-color:#4C5F1D; border-radius:8px;">
+                            <a th:href="${confirmUrl}" href="#" target="_blank"
+                               style="display:inline-block; padding:15px 28px; font-family:'Outfit', 'Segoe UI', Helvetica, Arial, sans-serif; font-size:16px; line-height:18px; font-weight:600; color:#FFFFFF; text-decoration:none; border-radius:8px;">
+                                Confirmar presença
+                            </a>
+                        </td>
+                    </tr>
+                </table>
+                <table role="presentation" class="btn-table" align="left" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px 0;">
+                    <tr>
+                        <td align="center" bgcolor="#FFFFFF" style="background-color:#FFFFFF; border:1px solid #D8E3BF; border-radius:8px;">
+                            <a th:href="${cancelUrl}" href="#" target="_blank"
+                               style="display:inline-block; padding:14px 27px; font-family:'Outfit', 'Segoe UI', Helvetica, Arial, sans-serif; font-size:16px; line-height:18px; font-weight:600; color:#202718; text-decoration:none; border-radius:8px;">
+                                Cancelar agendamento
+                            </a>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+
+    <p style="margin:12px 0 0 0; font-size:13px; line-height:20px; color:#6B7560;">
+        Os botões ficam disponíveis até <strong style="color:#202718;" th:text="${expiresAt}">01/01 às 12:00</strong>.
+        Depois disso, entre em contato com o salão informando o código da sua reserva.
+    </p>
+
+</th:block>
+</body>
+</html>

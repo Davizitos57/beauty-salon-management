@@ -20,6 +20,8 @@ public class Email implements Serializable {
     private String subject;
     @Column(columnDefinition = "TEXT")
     private String text;
+    @Column(columnDefinition = "TEXT")
+    private String html;
     private LocalDateTime sendEmailDate;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -71,6 +73,14 @@ public class Email implements Serializable {
 
     public void setText(String text) {
         this.text = text;
+    }
+
+    public String getHtml() {
+        return html;
+    }
+
+    public void setHtml(String html) {
+        this.html = html;
     }
 
     public LocalDateTime getSendEmailDate() {

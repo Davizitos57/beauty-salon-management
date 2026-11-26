@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- Enviado na criação do agendamento (informativo, sem botões). -->
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email/layout :: layout(preheader=${'Seu horário está reservado: ' + date + ' às ' + timeRange}, content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+
+    <table th:replace="~{email/layout :: pill('Agendamento realizado')}"></table>
+
+    <h1 class="title" style="margin:20px 0 12px 0; font-family:'Playfair Display', Georgia, 'Times New Roman', serif; font-size:34px; line-height:40px; font-weight:600; color:#202718;">
+        Seu horário está <span style="color:#5F7426;">reservado</span>
+    </h1>
+
+    <p style="margin:0 0 24px 0; font-size:16px; line-height:26px; color:#5F6B52;">
+        Olá, <strong style="color:#202718;" th:text="${clientName}">Cliente</strong>! Seu agendamento foi realizado
+        com sucesso. Ficamos felizes em receber você no Salão da Elisete.
+    </p>
+
+    <table th:replace="~{email/layout :: details}"></table>
+
+    <!-- Orientações -->
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;">
+        <tr>
+            <td style="padding:16px 20px; background-color:#EFF3E2; border-left:3px solid #A7C43A; border-radius:8px; font-size:14px; line-height:22px; color:#202718;">
+                <strong style="color:#4C5F1D;">Fique de olho na sua caixa de entrada:</strong>
+                um dia antes do atendimento enviaremos um e-mail para você confirmar sua presença
+                ou cancelar o horário.
+            </td>
+        </tr>
+    </table>
+
+    <p style="margin:20px 0 0 0; font-size:13px; line-height:20px; color:#6B7560;">
+        Precisa alterar o horário? Entre em contato com o salão com antecedência,
+        informando o código da sua reserva.
+    </p>
+
+</th:block>
+</body>
+</html>
