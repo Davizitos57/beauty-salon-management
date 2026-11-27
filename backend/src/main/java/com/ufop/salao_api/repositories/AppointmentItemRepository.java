@@ -1,0 +1,18 @@
+package com.ufop.salao_api.repositories;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.ufop.salao_api.entities.AppointmentItem;
+import com.ufop.salao_api.entities.enums.AppointmentItemStatus;
+
+public interface AppointmentItemRepository extends JpaRepository<AppointmentItem, UUID> {
+
+    List<AppointmentItem> findByAppointmentId(UUID appointmentId);
+
+    boolean existsByProfessionalIdAndStartDateTimeLessThanAndEndDateTimeGreaterThanAndStatusNot(UUID professionalId, LocalDateTime endDateTime, LocalDateTime startDateTime,
+        AppointmentItemStatus status);
+}
