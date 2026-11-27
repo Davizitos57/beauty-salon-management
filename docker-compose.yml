@@ -1,15 +1,15 @@
 services:
-  postgres: 
-    image: postgres:17-alpine 
+  postgres:
+    image: postgres:17-alpine
     container_name: salao-postgres
     restart: unless-stopped
 
-    environment: 
+    environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
 
-    ports: 
+    ports:
       - "${POSTGRES_PORT}:5432"
 
     volumes:
@@ -17,17 +17,17 @@ services:
 
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
-      interval: 5s 
+      interval: 5s
       timeout: 5s
       retries: 10
-    
+
     networks:
-      - salao-network 
-    
+      - salao-network
+
   backend:
     build:
       context: ./backend
-      dockerfile: Dockerfile 
+      dockerfile: Dockerfile
     container_name: salao-backend
     restart: unless-stopped
 
@@ -36,10 +36,14 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       SPRING_JPA_HIBERNATE_DDL_AUTO: ${SPRING_JPA_HIBERNATE_DDL_AUTO}
+      SPRING_MAIL_HOST: "smtp.gmail.com"
+      SPRING_MAIL_PORT: 587
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD}
 
     ports:
       - "${BACKEND_PORT}:8081"
-    
+
     depends_on:
       postgres:
         condition: service_healthy
@@ -66,7 +70,7 @@ services:
 
     depends_on:
       - backend
-    
+
     networks:
       - salao-network
 
@@ -75,8 +79,4 @@ volumes:
 
 networks:
   salao-network:
-    driver: bridge 
-    
-
-
-      
+    driver: bridge
