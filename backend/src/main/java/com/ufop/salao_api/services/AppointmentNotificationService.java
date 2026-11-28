@@ -1,5 +1,6 @@
 package com.ufop.salao_api.services;
 
+import com.ufop.salao_api.entities.AppointmentItem;
 import com.ufop.salao_api.entities.Appointment;
 import com.ufop.salao_api.entities.Email;
 import com.ufop.salao_api.entities.enums.AppointmentAction;
@@ -10,6 +11,10 @@ import com.ufop.salao_api.services.token.AppointmentTokenService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
+
+import java.util.List;
 import org.springframework.web.util.UriComponentsBuilder;
 
 @Slf4j
@@ -34,16 +39,21 @@ public class AppointmentNotificationService {
         this.frontendUrl = frontendUrl;
     }
 
-    /** E-mail informativo enviado logo após a criação do agendamento. */
-    public void sendCreated(Appointment appointment) {
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void sendCreated(Appointment appointment, List<AppointmentItem> itens) {
         if (!hasEmail(appointment)) {
             return;
         }
+        String destinatario = appointment.getClient().getEmail();
+
+        if (destinatario == null || destinatario.isBlank()) {
+            return;
+        }
         Email email = new Email();
-        email.setEmailTo(appointment.getClient().getEmail());
+        email.setEmailTo(destinatario);
         email.setSubject("Agendamento realizado - Salão da Elisete");
-        email.setText(emailTemplate.createdText(appointment));
-        email.setHtml(emailTemplate.createdHtml(appointment));
+        email.setText(emailTemplate.createdText(appointment, itens));
+        email.setHtml(emailTemplate.createdHtml(appointment, itens));
 
         emailService.sendEmail(email);
     }

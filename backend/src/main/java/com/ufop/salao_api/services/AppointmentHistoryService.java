@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ufop.salao_api.entities.Appointment;
+import com.ufop.salao_api.entities.AppointmentItem;
 import com.ufop.salao_api.entities.AppointmentHistory;
 import com.ufop.salao_api.entities.enums.AppointmentHistoryType;
 import com.ufop.salao_api.entities.enums.AppointmentStatus;
@@ -26,19 +27,10 @@ public class AppointmentHistoryService {
     private AppointmentRepository appointmentRepository;
 
     @Transactional
-    public AppointmentHistory registrarCriacao(Appointment appointment) {
-
-        AppointmentHistory history = new AppointmentHistory(appointment, AppointmentHistoryType.CREATED, null, appointment.getStatus(), 
-            null, null, appointment.getDate(), appointment.getStartDateTime(), "Agendamento criado");
-        return appointmentHistoryRepository.save(history);
-    }
-
-    @Transactional
     public AppointmentHistory registrarMudancaStatus(Appointment appointment, AppointmentStatus previousStatus,AppointmentStatus newStatus) {
         AppointmentHistory history = new AppointmentHistory(appointment, AppointmentHistoryType.STATUS_CHANGED, previousStatus,newStatus, null,
             null, null, null, "Status do agendamento alterado"
         );
-
         return appointmentHistoryRepository.save(history);
     }
 
@@ -54,7 +46,6 @@ public class AppointmentHistoryService {
 
     @Transactional
     public AppointmentHistory registrarAlteracaoObservacao(Appointment appointment) {
-
         AppointmentHistory history = new AppointmentHistory(appointment, AppointmentHistoryType.NOTES_UPDATED, null, null, null,
                 null, null, null, "Observações do agendamento alteradas");
 
@@ -74,4 +65,17 @@ public class AppointmentHistoryService {
         return appointmentHistoryRepository.findById(id)
             .orElseThrow(() -> new RecursoNaoEncontradoException("Histórico de agendamento não encontrado"));
     }
+
+    @Transactional
+    public AppointmentHistory registrarCriacao(Appointment appointment, List<AppointmentItem> itens) {
+        if (itens == null || itens.isEmpty()) {
+            throw new IllegalArgumentException("O agendamento deve possuir pelo menos um item");
+        }
+        String descricao = "Agendamento criado com " + itens.size() + (itens.size() == 1 ? " serviço" : " serviços");
+
+        AppointmentHistory history = new AppointmentHistory(appointment, AppointmentHistoryType.CREATED, null,appointment.getStatus(),
+            null, null, null, null, descricao);
+        return appointmentHistoryRepository.save(history);
+    }
+
 }

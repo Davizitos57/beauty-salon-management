@@ -2,12 +2,16 @@ package com.ufop.salao_api.services.templates;
 
 import com.ufop.salao_api.entities.Appointment;
 import com.ufop.salao_api.services.EmailService;
+import com.ufop.salao_api.entities.AppointmentItem;
+import com.ufop.salao_api.entities.Client;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.ITemplateEngine;
 import org.thymeleaf.context.Context;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
+
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
@@ -26,19 +30,42 @@ public class AppointmentEmailTemplate {
 
     private final ITemplateEngine templateEngine;
     private final Clock clock;
+        DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
+        StringBuilder detalhes = new StringBuilder();
+        for (int i = 0; i < itens.size(); i++) {
+                AppointmentItem item = itens.get(i);
 
     public AppointmentEmailTemplate(ITemplateEngine templateEngine, Clock clock) {
         this.templateEngine = templateEngine;
         this.clock = clock;
     }
 
-    // ---------------------------------------------------------------- criação
+        DateTimeFormatter timeFormatter =
+                DateTimeFormatter.ofPattern("HH:mm");
 
-    public String createdHtml(Appointment appointment) {
+    public String createdHtml(Appointment appointment,List<AppointmentItem> itens) {
         return templateEngine.process("email/appointment-created", baseContext(appointment));
     }
 
-    public String createdText(Appointment appointment) {
+    public String createdText(Appointment appointment, List<AppointmentItem> itens) {
+        StringBuilder detalhes = new StringBuilder();
+
+        detalhes.append("""
+                        Serviço %d: %s
+                        Profissional: %s
+                        Data: %s
+                        Horário: %s às %s
+
+                        """.formatted(
+                i + 1,
+                item.getService().getName(),
+                item.getProfessional().getName(),
+                item.getStartDateTime().format(dateFormatter),
+                item.getStartDateTime().format(timeFormatter),
+                item.getEndDateTime().format(timeFormatter)
+        ));
+    }
         return """
                 Olá, %s! Tudo bem?
 

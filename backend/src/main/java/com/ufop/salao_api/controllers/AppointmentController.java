@@ -1,6 +1,7 @@
 package com.ufop.salao_api.controllers;
 
 import com.ufop.salao_api.controllers.payloads.appointment.AppointmentRequest;
+import com.ufop.salao_api.controllers.payloads.appointment.AppointmentResponse;
 import com.ufop.salao_api.controllers.payloads.appointment.AppointmentStatusRequest;
 import com.ufop.salao_api.controllers.payloads.appointment.AvailabilityResponse;
 import com.ufop.salao_api.entities.Appointment;
@@ -17,6 +18,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import jakarta.validation.Valid;
+
 @RestController
 @RequestMapping("/appointments")
 public class AppointmentController {
@@ -24,17 +27,17 @@ public class AppointmentController {
     @Autowired
     private AppointmentService appointmentService;
 
-    @Autowired 
+    @Autowired
     private AppointmentHistoryService appointmentHistoryService;
 
     @PostMapping
-    public ResponseEntity<Appointment> createAppointment(@RequestBody AppointmentRequest request) {
-        Appointment response = appointmentService.createAppointment(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    public ResponseEntity<AppointmentResponse> criarAgendamento(@Valid @RequestBody AppointmentRequest request) {
+        Appointment appointment = appointmentService.createAppointment(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(AppointmentResponse.from(appointment));
     }
 
     @GetMapping("/availability")
-    public ResponseEntity<AvailabilityResponse> getAvailableTimes(@RequestParam UUID serviceId, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+    public ResponseEntity<AvailabilityResponse> verHorariosLivres(@RequestParam UUID serviceId, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         AvailabilityResponse response = appointmentService.getAvailableTimes(serviceId, date);
         return ResponseEntity.ok(response);
     }
@@ -46,8 +49,9 @@ public class AppointmentController {
 
     //Limitar somente o admin e os profissionais envolvidos depois
     @PatchMapping("/{id}/status")
-    public ResponseEntity<Appointment> atualizarStatus(@PathVariable UUID id, @RequestBody AppointmentStatusRequest request) {
-        return ResponseEntity.ok(appointmentService.atualizarStatus(id, request.status()));
-    }   
+    public ResponseEntity<AppointmentResponse> atualizarStatus(@PathVariable UUID id, @RequestBody AppointmentStatusRequest request) {
+        Appointment atualizado = appointmentService.updateAppointment(id, request.status());
+        return ResponseEntity.ok(AppointmentResponse.from(atualizado));
+    }
 
 }

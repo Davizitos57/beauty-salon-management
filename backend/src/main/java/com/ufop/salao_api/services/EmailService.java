@@ -15,6 +15,9 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.time.LocalDateTime;
 
 @Slf4j
@@ -32,6 +35,7 @@ public class EmailService {
 
     @Value(value = "${spring.mail.username}")
     private String emailFrom;
+    private static final Logger log = LoggerFactory.getLogger(EmailService.class);
 
     /**
      * Envia o e-mail e registra o resultado. Quando {@link Email#getHtml()} está
@@ -61,11 +65,21 @@ public class EmailService {
 
             emailSender.send(message);
             email.setStatusEmail(StatusEmail.SENT);
-
+            log.info(
+                    "E-mail enviado com sucesso para {}",
+                    email.getEmailTo()
+            );
         } catch (MailException | MessagingException e) {
             log.error("Falha ao enviar e-mail para {}: {}", email.getEmailTo(), e.getMessage());
             email.setStatusEmail(StatusEmail.ERROR);
+
+            log.error(
+                "Falha ao enviar e-mail para {}",
+                email.getEmailTo(),
+                e
+            );
         }
+
         return emailRepository.save(email);
     }
 }
