@@ -10,4 +10,6 @@ import com.ufop.salao_api.entities.enums.QuestionStatus;
 
 public interface QuestionRepository extends JpaRepository<Question, UUID> {
     List<Question> findByStatusOrderByDataEnvioDesc(QuestionStatus status);
+
+    long countByStatus(QuestionStatus status);
 }

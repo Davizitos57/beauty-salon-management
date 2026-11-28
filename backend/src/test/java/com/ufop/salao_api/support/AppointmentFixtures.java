@@ -6,6 +6,8 @@ import com.ufop.salao_api.entities.Client;
 import com.ufop.salao_api.entities.Professional;
 import com.ufop.salao_api.entities.SalonService;
 
+import com.ufop.salao_api.entities.enums.AppointmentStatus;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -30,6 +32,15 @@ public final class AppointmentFixtures {
         appointment.setClient(client);
 
         addItem(appointment, "Corte feminino", "Elisete", LocalDateTime.of(date, start), 60);
+        return appointment;
+    }
+
+    public static Appointment appointment(LocalDate date, LocalTime start, AppointmentStatus status, BigDecimal price) {
+        Appointment appointment = appointment(date, start);
+        appointment.setStatus(status);
+        AppointmentItem item = appointment.getItems().get(0);
+        item.getService().setPrice(price);
+        item.setAppliedPrice(price);
         return appointment;
     }
 

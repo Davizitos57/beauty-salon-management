@@ -33,4 +33,29 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to
     );
+
+    /** Agendamentos cujo primeiro serviço começa em {@code [from, to)}, com os itens carregados. */
+    @EntityGraph(attributePaths = "items")
+    @Query("""
+            select a from Appointment a
+            where (select min(i.startDateTime) from AppointmentItem i where i.appointment = a) >= :from
+              and (select min(i.startDateTime) from AppointmentItem i where i.appointment = a) < :to
+            """)
+    List<Appointment> findByFirstStartInRange(
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to
+    );
+
+    /** Quantidade de agendamentos com o status cujo primeiro serviço começa a partir de {@code from}. */
+    @Query("""
+            select count(a) from Appointment a
+            where a.status = :status
+              and (select min(i.startDateTime) from AppointmentItem i where i.appointment = a) >= :from
+            """)
+    long countByStatusAndFirstStartFrom(
+            @Param("status") AppointmentStatus status,
+            @Param("from") LocalDateTime from
+    );
+
+    long countByStatus(AppointmentStatus status);
 }
