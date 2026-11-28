@@ -4,6 +4,7 @@ import com.ufop.salao_api.entities.Appointment;
 import com.ufop.salao_api.entities.enums.AppointmentAction;
 import com.ufop.salao_api.exception.InvalidTokenException;
 import com.ufop.salao_api.exception.InvalidTokenException.Reason;
+import com.ufop.salao_api.services.AppointmentSchedule;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -22,11 +23,11 @@ import java.util.UUID;
  * Gera e valida tokens de ação (confirmar/cancelar) sem armazená-los no banco.
  *
  * <p>Formato: {@code base64url(payload) + "." + base64url(HMAC-SHA256(chave, base64url(payload)))}
- * com {@code payload = "v1|<uuid do agendamento>|<ação>|<expira em, epoch s>|<data>T<horário>"}.
+ * com {@code payload = "v1|<uuid do agendamento>|<ação>|<expira em, epoch s>|<inícios dos serviços>"}.
  *
  * <p>A segurança vem da assinatura: sem a chave secreta não é possível forjar
  * nem alterar um token (trocar o UUID, a ação ou a validade invalida a assinatura).
- * A data/horário do agendamento faz parte da assinatura, então reagendar invalida
+ * Os horários de início de todos os serviços fazem parte da assinatura, então reagendar invalida
  * tokens antigos. A repetição da ação é barrada pela regra de status
  * ({@link AppointmentAction#isAllowedFrom}).
  */
@@ -113,7 +114,7 @@ public class AppointmentTokenService {
     }
 
     static String scheduleFingerprint(Appointment appointment) {
-        return appointment.getDate() + "T" + appointment.getStartDateTime();
+        return AppointmentSchedule.fingerprint(appointment);
     }
 
     private AppointmentTokenPayload parse(String encodedPayload) {

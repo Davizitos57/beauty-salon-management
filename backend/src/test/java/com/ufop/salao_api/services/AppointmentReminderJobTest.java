@@ -6,9 +6,7 @@ import com.ufop.salao_api.repositories.AppointmentRepository;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 
@@ -33,31 +31,28 @@ class AppointmentReminderJobTest {
     }
 
     @Test
-    void enviaSomenteParaAgendamentosEntre12hE24h() {
+    void buscaAgendamentosCujoPrimeiroServicoComecaEntre12hE24h() {
+        // A janela (agora + 12h, agora + 24h] é aplicada na consulta, sobre o primeiro serviço.
         Appointment in20h = at(NOW.plusHours(20));
         Appointment in24h = at(NOW.plusHours(24));
-        Appointment in12h = at(NOW.plusHours(12));       // token expiraria junto com o início
-        Appointment in25h = at(NOW.plusHours(25));
-        when(repository.findByStatusAndReminderSentAtIsNullAndDateBetween(
-                AppointmentStatus.SCHEDULED, LocalDate.of(2026, 11, 26), LocalDate.of(2026, 11, 26)))
-                .thenReturn(List.of(in20h, in24h, in12h, in25h));
+        when(repository.findReminderCandidates(
+                AppointmentStatus.SCHEDULED, NOW.plusHours(12), NOW.plusHours(24)))
+                .thenReturn(List.of(in20h, in24h));
         when(notificationService.sendReminder(any())).thenReturn(true);
 
         job.sendReminders();
 
         verify(notificationService).sendReminder(in20h);
         verify(notificationService).sendReminder(in24h);
-        verify(notificationService, never()).sendReminder(in12h);
-        verify(notificationService, never()).sendReminder(in25h);
         assertThat(in20h.getReminderSentAt()).isEqualTo(NOW);
-        assertThat(in12h.getReminderSentAt()).isNull();
+        assertThat(in24h.getReminderSentAt()).isEqualTo(NOW);
         verify(repository, times(2)).save(any());
     }
 
     @Test
     void naoMarcaComoEnviadoQuandoOEnvioFalha() {
         Appointment in20h = at(NOW.plusHours(20));
-        when(repository.findByStatusAndReminderSentAtIsNullAndDateBetween(any(), any(), any()))
+        when(repository.findReminderCandidates(any(), any(), any()))
                 .thenReturn(List.of(in20h));
         when(notificationService.sendReminder(in20h)).thenReturn(false);
 
@@ -71,7 +66,7 @@ class AppointmentReminderJobTest {
     void excecaoEmUmAgendamentoNaoInterrompeOsDemais() {
         Appointment a = at(NOW.plusHours(18));
         Appointment b = at(NOW.plusHours(19));
-        when(repository.findByStatusAndReminderSentAtIsNullAndDateBetween(any(), any(), any()))
+        when(repository.findReminderCandidates(any(), any(), any()))
                 .thenReturn(List.of(a, b));
         when(notificationService.sendReminder(a)).thenThrow(new RuntimeException("falha"));
         when(notificationService.sendReminder(b)).thenReturn(true);

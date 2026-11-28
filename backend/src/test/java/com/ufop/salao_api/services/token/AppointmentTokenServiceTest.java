@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Base64;
@@ -100,7 +101,7 @@ class AppointmentTokenServiceTest {
         AppointmentTokenPayload payload = service.validate(
                 service.generate(appointment, AppointmentAction.CONFIRM).value());
 
-        appointment.setStartDateTime(LocalTime.of(16, 0));
+        appointment.getItems().get(0).setStartDateTime(LocalDateTime.of(2026, 11, 26, 16, 0));
 
         assertThat(payload.matches(appointment)).isFalse();
     }

@@ -3,6 +3,7 @@ package com.ufop.salao_api.services;
 import com.ufop.salao_api.controllers.payloads.action.AppointmentActionPreviewResponse;
 import com.ufop.salao_api.controllers.payloads.action.AppointmentActionResponse;
 import com.ufop.salao_api.entities.Appointment;
+import com.ufop.salao_api.entities.AppointmentItem;
 import com.ufop.salao_api.exception.AppointmentActionNotAllowedException;
 import com.ufop.salao_api.exception.InvalidTokenException;
 import com.ufop.salao_api.exception.InvalidTokenException.Reason;
@@ -11,6 +12,11 @@ import com.ufop.salao_api.services.token.AppointmentTokenPayload;
 import com.ufop.salao_api.services.token.AppointmentTokenService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Executa as ações vindas dos botões do e-mail (via rota do React).
@@ -36,17 +42,28 @@ public class AppointmentActionService {
         AppointmentTokenPayload payload = tokenService.validate(token);
         Appointment appointment = loadMatching(payload);
 
+        List<AppointmentItem> items = AppointmentSchedule.sortedItems(appointment);
+        LocalDateTime start = items.get(0).getStartDateTime();
+        LocalDateTime end = AppointmentSchedule.lastEnd(appointment);
+
         return new AppointmentActionPreviewResponse(
                 payload.action(),
                 payload.action().isAllowedFrom(appointment.getStatus()),
                 appointment.getStatus(),
                 appointment.getReservationCode(),
                 appointment.getClient().getName(),
-                appointment.getService().getName(),
-                appointment.getProfessional().getName(),
-                appointment.getDate(),
-                appointment.getStartDateTime(),
-                appointment.getEndDateTime(),
+                joinDistinct(items.stream().map(item -> item.getService().getName())),
+                joinDistinct(items.stream().map(item -> item.getProfessional().getName())),
+                start.toLocalDate(),
+                start.toLocalTime(),
+                end.toLocalTime(),
+                items.stream()
+                        .map(item -> new AppointmentActionPreviewResponse.Item(
+                                item.getService().getName(),
+                                item.getProfessional().getName(),
+                                item.getStartDateTime(),
+                                item.getEndDateTime()))
+                        .toList(),
                 payload.expiresAt()
         );
     }
@@ -63,8 +80,12 @@ public class AppointmentActionService {
                             + " e não pode mais ser alterado por este link.");
         }
 
-        Appointment updated = appointmentService.atualizarStatus(appointment.getId(), payload.action().getTargetStatus());
+        Appointment updated = appointmentService.updateAppointment(appointment.getId(), payload.action().getTargetStatus());
         return new AppointmentActionResponse(payload.action(), updated.getStatus(), updated.getReservationCode());
+    }
+
+    private static String joinDistinct(Stream<String> names) {
+        return names.distinct().collect(Collectors.joining(", "));
     }
 
     private Appointment loadMatching(AppointmentTokenPayload payload) {

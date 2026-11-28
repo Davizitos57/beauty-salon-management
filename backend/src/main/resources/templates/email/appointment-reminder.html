@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- Lembrete enviado 24h antes, com botões de confirmar/cancelar (links válidos por 12h). -->
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{email/layout :: layout(preheader=${'Confirme sua presença no Salão da Elisete: ' + date + ' às ' + timeRange}, content=~{::content})}">
+      th:replace="~{email/layout :: layout(preheader=${'Confirme sua presença no Salão da Elisete: ' + date + ' às ' + startTime}, content=~{::content})}">
 <body>
 <th:block th:fragment="content">
 

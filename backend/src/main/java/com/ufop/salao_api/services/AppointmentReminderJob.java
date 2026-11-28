@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * Envia o e-mail de lembrete com os botões de confirmar/cancelar.
  *
- * <p>Seleciona agendamentos {@code SCHEDULED}, ainda sem lembrete, cujo início está em
+ * <p>Seleciona agendamentos {@code SCHEDULED}, ainda sem lembrete, cujo primeiro serviço começa em
  * {@code (agora + 12h, agora + 24h]}:
  * <ul>
  *   <li>limite superior de 24h: o lembrete sai ~24h antes;</li>
@@ -50,15 +50,10 @@ public class AppointmentReminderJob {
         LocalDateTime from = now.plus(AppointmentTokenService.VALIDITY); // exclusivo
         LocalDateTime to = now.plus(REMIND_BEFORE);                      // inclusivo
 
-        List<Appointment> candidates = repository.findByStatusAndReminderSentAtIsNullAndDateBetween(
-                AppointmentStatus.SCHEDULED, from.toLocalDate(), to.toLocalDate());
+        List<Appointment> candidates = repository.findReminderCandidates(AppointmentStatus.SCHEDULED, from, to);
 
         int sent = 0;
         for (Appointment appointment : candidates) {
-            LocalDateTime start = LocalDateTime.of(appointment.getDate(), appointment.getStartDateTime());
-            if (!start.isAfter(from) || start.isAfter(to)) {
-                continue;
-            }
             try {
                 if (notificationService.sendReminder(appointment)) {
                     appointment.setReminderSentAt(now);

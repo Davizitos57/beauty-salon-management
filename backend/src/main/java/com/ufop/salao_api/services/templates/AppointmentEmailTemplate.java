@@ -1,18 +1,19 @@
 package com.ufop.salao_api.services.templates;
 
 import com.ufop.salao_api.entities.Appointment;
-import com.ufop.salao_api.services.EmailService;
 import com.ufop.salao_api.entities.AppointmentItem;
-import com.ufop.salao_api.entities.Client;
+import com.ufop.salao_api.services.AppointmentSchedule;
+import com.ufop.salao_api.services.EmailService;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.ITemplateEngine;
 import org.thymeleaf.context.Context;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.List;
-
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -30,42 +31,23 @@ public class AppointmentEmailTemplate {
 
     private final ITemplateEngine templateEngine;
     private final Clock clock;
-        DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-        DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
-        StringBuilder detalhes = new StringBuilder();
-        for (int i = 0; i < itens.size(); i++) {
-                AppointmentItem item = itens.get(i);
 
     public AppointmentEmailTemplate(ITemplateEngine templateEngine, Clock clock) {
         this.templateEngine = templateEngine;
         this.clock = clock;
     }
 
-        DateTimeFormatter timeFormatter =
-                DateTimeFormatter.ofPattern("HH:mm");
-
-    public String createdHtml(Appointment appointment,List<AppointmentItem> itens) {
-        return templateEngine.process("email/appointment-created", baseContext(appointment));
+    /** Um serviço já formatado para exibição no e-mail. */
+    public record ItemView(String serviceName, String professionalName, String timeRange) {
     }
 
-    public String createdText(Appointment appointment, List<AppointmentItem> itens) {
-        StringBuilder detalhes = new StringBuilder();
+    // ---------------------------------------------------------------- criação
 
-        detalhes.append("""
-                        Serviço %d: %s
-                        Profissional: %s
-                        Data: %s
-                        Horário: %s às %s
-
-                        """.formatted(
-                i + 1,
-                item.getService().getName(),
-                item.getProfessional().getName(),
-                item.getStartDateTime().format(dateFormatter),
-                item.getStartDateTime().format(timeFormatter),
-                item.getEndDateTime().format(timeFormatter)
-        ));
+    public String createdHtml(Appointment appointment, List<AppointmentItem> items) {
+        return templateEngine.process("email/appointment-created", baseContext(appointment, items));
     }
+
+    public String createdText(Appointment appointment, List<AppointmentItem> items) {
         return """
                 Olá, %s! Tudo bem?
 
@@ -75,11 +57,9 @@ public class AppointmentEmailTemplate {
                 Confira os detalhes do seu agendamento:
 
                 Código da reserva: %s
-                Serviço: %s
-                Profissional: %s
                 Data: %s (%s)
-                Horário: %s
 
+                %s
                 Um dia antes do atendimento você receberá um e-mail para
                 confirmar sua presença ou cancelar o horário.
 
@@ -93,18 +73,16 @@ public class AppointmentEmailTemplate {
                 """.formatted(
                 appointment.getClient().getName(),
                 appointment.getReservationCode(),
-                appointment.getService().getName(),
-                appointment.getProfessional().getName(),
-                formatDate(appointment),
-                formatWeekday(appointment),
-                formatTimeRange(appointment)
+                formatDate(items),
+                formatWeekday(items),
+                itemsText(items)
         );
     }
 
     // --------------------------------------------------------------- lembrete
 
     public String reminderHtml(Appointment appointment, String confirmUrl, String cancelUrl, Instant expiresAt) {
-        Context context = baseContext(appointment);
+        Context context = baseContext(appointment, appointment.getItems());
         context.setVariable("confirmUrl", confirmUrl);
         context.setVariable("cancelUrl", cancelUrl);
         context.setVariable("expiresAt", formatExpires(expiresAt));
@@ -112,17 +90,16 @@ public class AppointmentEmailTemplate {
     }
 
     public String reminderText(Appointment appointment, String confirmUrl, String cancelUrl, Instant expiresAt) {
+        List<AppointmentItem> items = appointment.getItems();
         return """
                 Olá, %s! Tudo bem?
 
                 Passando para lembrar do seu horário de amanhã no Salão da Elisete.
 
                 Código da reserva: %s
-                Serviço: %s
-                Profissional: %s
                 Data: %s (%s)
-                Horário: %s
 
+                %s
                 Confirme sua presença:
                 %s
 
@@ -137,11 +114,9 @@ public class AppointmentEmailTemplate {
                 """.formatted(
                 appointment.getClient().getName(),
                 appointment.getReservationCode(),
-                appointment.getService().getName(),
-                appointment.getProfessional().getName(),
-                formatDate(appointment),
-                formatWeekday(appointment),
-                formatTimeRange(appointment),
+                formatDate(items),
+                formatWeekday(items),
+                itemsText(items),
                 confirmUrl,
                 cancelUrl,
                 formatExpires(expiresAt)
@@ -150,17 +125,39 @@ public class AppointmentEmailTemplate {
 
     // ---------------------------------------------------------------- helpers
 
-    private Context baseContext(Appointment appointment) {
+    private Context baseContext(Appointment appointment, List<AppointmentItem> items) {
         Context context = new Context(PT_BR);
         context.setVariable("logoCid", "cid:" + EmailService.LOGO_CID);
         context.setVariable("clientName", firstName(appointment.getClient().getName()));
         context.setVariable("reservationCode", appointment.getReservationCode());
-        context.setVariable("serviceName", appointment.getService().getName());
-        context.setVariable("professionalName", appointment.getProfessional().getName());
-        context.setVariable("date", formatDate(appointment));
-        context.setVariable("weekday", formatWeekday(appointment));
-        context.setVariable("timeRange", formatTimeRange(appointment));
+        context.setVariable("date", formatDate(items));
+        context.setVariable("weekday", formatWeekday(items));
+        context.setVariable("startTime", firstStart(items).format(TIME));
+        context.setVariable("items", itemViews(items));
         return context;
+    }
+
+    static List<ItemView> itemViews(List<AppointmentItem> items) {
+        LocalDate firstDate = firstStart(items).toLocalDate();
+        return AppointmentSchedule.sortedItems(items).stream()
+                .map(item -> new ItemView(
+                        item.getService().getName(),
+                        item.getProfessional().getName(),
+                        formatTimeRange(item, firstDate)))
+                .toList();
+    }
+
+    private static String itemsText(List<AppointmentItem> items) {
+        List<ItemView> views = itemViews(items);
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < views.size(); i++) {
+            ItemView view = views.get(i);
+            String label = views.size() > 1 ? "Serviço " + (i + 1) : "Serviço";
+            text.append(label).append(": ").append(view.serviceName()).append('\n')
+                    .append("Profissional: ").append(view.professionalName()).append('\n')
+                    .append("Horário: ").append(view.timeRange()).append("\n\n");
+        }
+        return text.toString();
     }
 
     private static String firstName(String fullName) {
@@ -170,16 +167,23 @@ public class AppointmentEmailTemplate {
         return fullName.trim().split("\\s+")[0];
     }
 
-    private static String formatDate(Appointment appointment) {
-        return appointment.getDate().format(DATE);
+    private static LocalDateTime firstStart(List<AppointmentItem> items) {
+        return AppointmentSchedule.sortedItems(items).get(0).getStartDateTime();
     }
 
-    private static String formatWeekday(Appointment appointment) {
-        return appointment.getDate().format(WEEKDAY);
+    private static String formatDate(List<AppointmentItem> items) {
+        return firstStart(items).format(DATE);
     }
 
-    private static String formatTimeRange(Appointment appointment) {
-        return appointment.getStartDateTime().format(TIME) + " às " + appointment.getEndDateTime().format(TIME);
+    private static String formatWeekday(List<AppointmentItem> items) {
+        return firstStart(items).format(WEEKDAY);
+    }
+
+    /** "14:00 às 15:00"; inclui a data quando o serviço cai em outro dia. */
+    private static String formatTimeRange(AppointmentItem item, LocalDate firstDate) {
+        String range = item.getStartDateTime().format(TIME) + " às " + item.getEndDateTime().format(TIME);
+        LocalDate itemDate = item.getStartDateTime().toLocalDate();
+        return itemDate.equals(firstDate) ? range : itemDate.format(DATE) + ", " + range;
     }
 
     private String formatExpires(Instant expiresAt) {

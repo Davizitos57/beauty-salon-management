@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- Enviado na criação do agendamento (informativo, sem botões). -->
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{email/layout :: layout(preheader=${'Seu horário está reservado: ' + date + ' às ' + timeRange}, content=~{::content})}">
+      th:replace="~{email/layout :: layout(preheader=${'Seu horário está reservado: ' + date + ' às ' + startTime}, content=~{::content})}">
 <body>
 <th:block th:fragment="content">
 

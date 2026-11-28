@@ -9,9 +9,9 @@ import java.util.UUID;
 /**
  * Conteúdo de um token cuja assinatura e validade já foram verificadas.
  *
- * @param scheduleFingerprint data e horário do agendamento no momento da emissão
- *                            (ex.: "2026-11-26T14:30"). Se o agendamento for
- *                            reagendado, o token deixa de corresponder.
+ * @param scheduleFingerprint inícios de todos os serviços no momento da emissão
+ *                            (ex.: "2026-11-26T14:30,2026-11-26T15:30"). Se algum
+ *                            serviço for reagendado, o token deixa de corresponder.
  */
 public record AppointmentTokenPayload(
         UUID appointmentId,

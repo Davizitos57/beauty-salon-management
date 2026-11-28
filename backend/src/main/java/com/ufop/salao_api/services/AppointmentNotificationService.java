@@ -44,13 +44,8 @@ public class AppointmentNotificationService {
         if (!hasEmail(appointment)) {
             return;
         }
-        String destinatario = appointment.getClient().getEmail();
-
-        if (destinatario == null || destinatario.isBlank()) {
-            return;
-        }
         Email email = new Email();
-        email.setEmailTo(destinatario);
+        email.setEmailTo(appointment.getClient().getEmail());
         email.setSubject("Agendamento realizado - Salão da Elisete");
         email.setText(emailTemplate.createdText(appointment, itens));
         email.setHtml(emailTemplate.createdHtml(appointment, itens));

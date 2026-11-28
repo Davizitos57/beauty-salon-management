@@ -117,24 +117,31 @@
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
                    style="font-family:'Outfit', 'Segoe UI', Helvetica, Arial, sans-serif; font-size:15px; line-height:22px;">
                 <tr>
-                    <td width="110" style="padding:8px 0; color:#6B7560; vertical-align:top;">Serviço</td>
-                    <td style="padding:8px 0; color:#202718; font-weight:600;" th:text="${serviceName}">Serviço</td>
-                </tr>
-                <tr>
-                    <td width="110" style="padding:8px 0; color:#6B7560; vertical-align:top;">Profissional</td>
-                    <td style="padding:8px 0; color:#202718; font-weight:600;" th:text="${professionalName}">Profissional</td>
-                </tr>
-                <tr>
                     <td width="110" style="padding:8px 0; color:#6B7560; vertical-align:top;">Data</td>
                     <td style="padding:8px 0; color:#202718; font-weight:600;">
                         <span th:text="${date}">01/01/2026</span>
                         <span style="font-weight:400; color:#6B7560;" th:text="'(' + ${weekday} + ')'">(quinta-feira)</span>
                     </td>
                 </tr>
-                <tr>
-                    <td width="110" style="padding:8px 0; color:#6B7560; vertical-align:top;">Horário</td>
-                    <td style="padding:8px 0; color:#202718; font-weight:600;" th:text="${timeRange}">14:00 às 15:00</td>
-                </tr>
+                <!-- Um bloco por serviço reservado -->
+                <th:block th:each="item, it : ${items}">
+                    <tr>
+                        <td colspan="2" style="padding:12px 0 0 0;" th:style="${it.first} ? 'padding:12px 0 0 0;' : 'padding:12px 0 0 0; border-top:1px dashed #D8E3BF;'"></td>
+                    </tr>
+                    <tr>
+                        <td width="110" style="padding:4px 0; color:#6B7560; vertical-align:top;"
+                            th:text="${items.size() > 1} ? 'Serviço ' + ${it.count} : 'Serviço'">Serviço</td>
+                        <td style="padding:4px 0; color:#202718; font-weight:600;" th:text="${item.serviceName}">Serviço</td>
+                    </tr>
+                    <tr>
+                        <td width="110" style="padding:4px 0; color:#6B7560; vertical-align:top;">Profissional</td>
+                        <td style="padding:4px 0; color:#202718; font-weight:600;" th:text="${item.professionalName}">Profissional</td>
+                    </tr>
+                    <tr>
+                        <td width="110" style="padding:4px 0; color:#6B7560; vertical-align:top;">Horário</td>
+                        <td style="padding:4px 0; color:#202718; font-weight:600;" th:text="${item.timeRange}">14:00 às 15:00</td>
+                    </tr>
+                </th:block>
             </table>
         </td>
     </tr>

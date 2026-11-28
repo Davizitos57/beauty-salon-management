@@ -16,10 +16,12 @@ import org.junit.jupiter.api.Test;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Optional;
 
+import static com.ufop.salao_api.support.AppointmentFixtures.addItem;
 import static com.ufop.salao_api.support.AppointmentFixtures.appointment;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -42,7 +44,7 @@ class AppointmentActionServiceTest {
     void setUp() {
         appointment = appointment(LocalDate.of(2026, 11, 26), LocalTime.of(14, 30));
         when(repository.findById(appointment.getId())).thenReturn(Optional.of(appointment));
-        when(appointmentService.atualizarStatus(any(), any())).thenAnswer(inv -> {
+        when(appointmentService.updateAppointment(any(), any())).thenAnswer(inv -> {
             appointment.setStatus(inv.getArgument(1));
             return appointment;
         });
@@ -63,11 +65,36 @@ class AppointmentActionServiceTest {
     }
 
     @Test
+    void previewResumeTodosOsServicos() {
+        addItem(appointment, "Escova", "Joana", LocalDateTime.of(2026, 11, 26, 15, 30), 45);
+
+        AppointmentActionPreviewResponse preview = actionService.preview(token(AppointmentAction.CONFIRM));
+
+        assertThat(preview.serviceName()).isEqualTo("Corte feminino, Escova");
+        assertThat(preview.professionalName()).isEqualTo("Elisete, Joana");
+        assertThat(preview.date()).isEqualTo(LocalDate.of(2026, 11, 26));
+        assertThat(preview.startTime()).isEqualTo(LocalTime.of(14, 30));
+        assertThat(preview.endTime()).isEqualTo(LocalTime.of(16, 15));
+        assertThat(preview.items()).hasSize(2);
+    }
+
+    @Test
+    void reagendarQualquerServicoInvalidaOToken() {
+        addItem(appointment, "Escova", "Joana", LocalDateTime.of(2026, 11, 26, 15, 30), 45);
+        String token = token(AppointmentAction.CONFIRM);
+        appointment.getItems().get(1).setStartDateTime(LocalDateTime.of(2026, 11, 26, 17, 0));
+
+        assertThatThrownBy(() -> actionService.execute(token))
+                .isInstanceOf(InvalidTokenException.class)
+                .extracting("reason").isEqualTo(Reason.STALE);
+    }
+
+    @Test
     void confirmarMudaParaConfirmed() {
         AppointmentActionResponse response = actionService.execute(token(AppointmentAction.CONFIRM));
 
         assertThat(response.status()).isEqualTo(AppointmentStatus.CONFIRMED);
-        verify(appointmentService).atualizarStatus(appointment.getId(), AppointmentStatus.CONFIRMED);
+        verify(appointmentService).updateAppointment(appointment.getId(), AppointmentStatus.CONFIRMED);
     }
 
     @Test
@@ -93,12 +120,12 @@ class AppointmentActionServiceTest {
     @Test
     void tokenDeAgendamentoReagendadoEhRejeitado() {
         String token = token(AppointmentAction.CONFIRM);
-        appointment.setDate(LocalDate.of(2026, 11, 27));
+        appointment.getItems().get(0).setStartDateTime(LocalDateTime.of(2026, 11, 27, 14, 30));
 
         assertThatThrownBy(() -> actionService.execute(token))
                 .isInstanceOf(InvalidTokenException.class)
                 .extracting("reason").isEqualTo(Reason.STALE);
-        verify(appointmentService, never()).atualizarStatus(any(), any());
+        verify(appointmentService, never()).updateAppointment(any(), any());
     }
 
     @Test

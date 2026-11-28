@@ -13,9 +13,11 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 
+import static com.ufop.salao_api.support.AppointmentFixtures.addItem;
 import static com.ufop.salao_api.support.AppointmentFixtures.appointment;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -76,7 +78,7 @@ class AppointmentEmailTemplateTest {
 
     @Test
     void criacaoContemDadosESemBotoes() throws IOException {
-        String html = template.createdHtml(appointment);
+        String html = template.createdHtml(appointment, appointment.getItems());
         save("appointment-created.html", html);
 
         assertThat(html)
@@ -87,10 +89,32 @@ class AppointmentEmailTemplateTest {
     }
 
     @Test
+    void criacaoComVariosServicosListaTodos() {
+        addItem(appointment, "Escova", "Joana", LocalDateTime.of(2026, 11, 26, 15, 30), 45);
+
+        String html = template.createdHtml(appointment, appointment.getItems());
+        String text = template.createdText(appointment, appointment.getItems());
+
+        assertThat(html).contains("Corte feminino", "Escova", "Joana", "14:30 às 15:30", "15:30 às 16:15");
+        assertThat(text).contains("Serviço 1: Corte feminino", "Serviço 2: Escova", "Profissional: Joana");
+    }
+
+    @Test
+    void lembreteUsaODiaDoPrimeiroServicoMesmoForaDeOrdem() {
+        addItem(appointment, "Manicure", "Joana", LocalDateTime.of(2026, 11, 26, 9, 0), 30);
+
+        String text = template.reminderText(appointment, "http://x/c", "http://x/x",
+                Instant.parse("2026-11-26T00:00:00Z"));
+
+        assertThat(text).contains("Data: 26/11/2026 (quinta-feira)");
+        assertThat(text.indexOf("Manicure")).isLessThan(text.indexOf("Corte feminino"));
+    }
+
+    @Test
     void nomeDoClienteEhEscapado() {
         appointment.getClient().setName("<script>alert(1)</script>");
 
-        assertThat(template.createdHtml(appointment)).doesNotContain("<script>");
+        assertThat(template.createdHtml(appointment, appointment.getItems())).doesNotContain("<script>");
     }
 
     /** Salva o HTML renderizado em build/email-preview para visualização no navegador. */

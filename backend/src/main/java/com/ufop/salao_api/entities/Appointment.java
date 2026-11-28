@@ -64,15 +64,4 @@ public class Appointment {
 
     /** Momento em que o e-mail de lembrete (24h antes) foi enviado; nulo se ainda não foi. */
     private LocalDateTime reminderSentAt;
-
-    public Appointment(String reservationCode, Client client, SalonService service, Professional professional, LocalDate date, LocalTime startDateTime, LocalTime endDateTime, String generalObservation) {
-        this.reservationCode = reservationCode;
-        this.client = client;
-        this.service = service;
-        this.professional = professional;
-        this.date = date;
-        this.startDateTime = startDateTime;
-        this.endDateTime = endDateTime;
-        this.generalObservation = generalObservation;
-    }
 }
