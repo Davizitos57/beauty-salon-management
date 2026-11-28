@@ -25,6 +25,10 @@ import java.util.List;
  *       antecedência e execuções perdidas (servidor fora do ar).</li>
  * </ul>
  * {@code reminderSentAt} evita reenvio; se o envio falhar, tenta de novo na próxima execução.
+ *
+ * <p>Quando o envio dá certo, o agendamento passa de {@code SCHEDULED} para
+ * {@code PENDING_CONFIRMATION} (aguardando a resposta do cliente) e a mudança é
+ * registrada no histórico.
  */
 @Slf4j
 @Component
@@ -34,13 +38,16 @@ public class AppointmentReminderJob {
 
     private final AppointmentRepository repository;
     private final AppointmentNotificationService notificationService;
+    private final AppointmentHistoryService historyService;
     private final Clock clock;
 
     public AppointmentReminderJob(AppointmentRepository repository,
                                   AppointmentNotificationService notificationService,
+                                  AppointmentHistoryService historyService,
                                   Clock clock) {
         this.repository = repository;
         this.notificationService = notificationService;
+        this.historyService = historyService;
         this.clock = clock;
     }
 
@@ -56,8 +63,12 @@ public class AppointmentReminderJob {
         for (Appointment appointment : candidates) {
             try {
                 if (notificationService.sendReminder(appointment)) {
+                    AppointmentStatus previousStatus = appointment.getStatus();
+                    appointment.setStatus(AppointmentStatus.PENDING_CONFIRMATION);
                     appointment.setReminderSentAt(now);
                     repository.save(appointment);
+                    historyService.registrarMudancaStatus(appointment, previousStatus,
+                            AppointmentStatus.PENDING_CONFIRMATION);
                     sent++;
                 }
             } catch (RuntimeException e) {

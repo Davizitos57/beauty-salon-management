@@ -8,6 +8,9 @@
 -- Uso:
 --   PGPASSWORD=secret psql -h localhost -p 5433 -U myuser -d beauty_salon_db -f backend/scripts/seed-dev.sql
 --
+-- Pré-requisito em bancos criados antes de 26/11/2026: aplicar
+--   backend/scripts/migrations/2026-11-26-pending-confirmation-status.sql
+--
 -- IDs fixos por tabela (prefixo):  a = services, b = professionales,
 -- c = clients, d = appointments, e = schedules, f = professional_service
 -- =====================================================================
@@ -85,6 +88,7 @@ FROM (VALUES
    -- controles -> NÃO devem receber o e-mail
    ('d0000000-0000-4000-8000-000000000004', 'AGD-SEED04', 'c0000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-000000000004', interval '20 hours', 'CONFIRMED', 'Controle: já confirmado'),
    ('d0000000-0000-4000-8000-000000000005', 'AGD-SEED05', 'c0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000005', interval '3 days',   'SCHEDULED', 'Controle: fora da janela (+3 dias)'),
+   ('d0000000-0000-4000-8000-000000000011', 'AGD-SEED11', 'c0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000002', interval '16 hours', 'PENDING_CONFIRMATION', 'Controle: lembrete já enviado, aguardando resposta'),
    -- histórico
    ('d0000000-0000-4000-8000-000000000006', 'AGD-SEED06', 'c0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000001', interval '-7 days',  'CONCLUDED', NULL),
    ('d0000000-0000-4000-8000-000000000007', 'AGD-SEED07', 'c0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000002', interval '-10 days', 'CONCLUDED', NULL),
@@ -96,6 +100,10 @@ CROSS JOIN (SELECT date_trunc('hour', now() AT TIME ZONE 'America/Sao_Paulo') AS
                    now() AT TIME ZONE 'America/Sao_Paulo'                     AS local_now) AS t
 JOIN services s              ON s.id = v.service::uuid
 JOIN professional_service ps ON ps.service_id = s.id;
+
+-- quem já está aguardando confirmação recebeu o lembrete
+UPDATE appointments SET reminder_sent_at = last_update_at
+WHERE id::text LIKE 'd0000000-%' AND status = 'PENDING_CONFIRMATION';
 
 -- ------------------------------------------------- histórico de agendamentos
 INSERT INTO appointment_history (id, appointment_id, type, previous_status, new_status,

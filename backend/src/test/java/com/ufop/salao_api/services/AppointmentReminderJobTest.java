@@ -23,7 +23,8 @@ class AppointmentReminderJobTest {
 
     private final AppointmentRepository repository = mock(AppointmentRepository.class);
     private final AppointmentNotificationService notificationService = mock(AppointmentNotificationService.class);
-    private final AppointmentReminderJob job = new AppointmentReminderJob(repository, notificationService,
+    private final AppointmentHistoryService historyService = mock(AppointmentHistoryService.class);
+    private final AppointmentReminderJob job = new AppointmentReminderJob(repository, notificationService, historyService,
             Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE));
 
     private Appointment at(LocalDateTime start) {
@@ -74,5 +75,36 @@ class AppointmentReminderJobTest {
         job.sendReminders();
 
         assertThat(b.getReminderSentAt()).isEqualTo(NOW);
+        assertThat(a.getStatus()).isEqualTo(AppointmentStatus.SCHEDULED);
+        assertThat(b.getStatus()).isEqualTo(AppointmentStatus.PENDING_CONFIRMATION);
+    }
+
+    @Test
+    void lembreteEnviadoMudaStatusParaPendenteConfirmacao() {
+        Appointment in20h = at(NOW.plusHours(20));
+        when(repository.findReminderCandidates(any(), any(), any()))
+                .thenReturn(List.of(in20h));
+        when(notificationService.sendReminder(in20h)).thenReturn(true);
+
+        job.sendReminders();
+
+        assertThat(in20h.getStatus()).isEqualTo(AppointmentStatus.PENDING_CONFIRMATION);
+        assertThat(in20h.getReminderSentAt()).isEqualTo(NOW);
+        verify(repository).save(in20h);
+        verify(historyService).registrarMudancaStatus(in20h, AppointmentStatus.SCHEDULED,
+                AppointmentStatus.PENDING_CONFIRMATION);
+    }
+
+    @Test
+    void falhaNoEnvioMantemStatusAgendado() {
+        Appointment in20h = at(NOW.plusHours(20));
+        when(repository.findReminderCandidates(any(), any(), any()))
+                .thenReturn(List.of(in20h));
+        when(notificationService.sendReminder(in20h)).thenReturn(false);
+
+        job.sendReminders();
+
+        assertThat(in20h.getStatus()).isEqualTo(AppointmentStatus.SCHEDULED);
+        verify(historyService, never()).registrarMudancaStatus(any(), any(), any());
     }
 }

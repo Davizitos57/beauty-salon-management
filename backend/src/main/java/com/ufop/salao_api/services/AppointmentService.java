@@ -305,7 +305,7 @@ public class AppointmentService {
         }
 
         AppointmentItemStatus statusItem = switch (novoStatus) {
-            case SCHEDULED -> AppointmentItemStatus.SCHEDULED;
+            case SCHEDULED, PENDING_CONFIRMATION -> AppointmentItemStatus.SCHEDULED;
             case CONFIRMED -> AppointmentItemStatus.CONFIRMED;
             case CONCLUDED -> AppointmentItemStatus.CONCLUDED;
             case DENIED -> AppointmentItemStatus.CANCELED;

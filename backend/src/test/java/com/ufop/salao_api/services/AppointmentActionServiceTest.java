@@ -98,6 +98,16 @@ class AppointmentActionServiceTest {
     }
 
     @Test
+    void confirmaAgendamentoPendenteConfirmacao() {
+        appointment.setStatus(AppointmentStatus.PENDING_CONFIRMATION);
+
+        AppointmentActionResponse response = actionService.execute(token(AppointmentAction.CONFIRM));
+
+        assertThat(response.status()).isEqualTo(AppointmentStatus.CONFIRMED);
+        verify(appointmentService).updateAppointment(appointment.getId(), AppointmentStatus.CONFIRMED);
+    }
+
+    @Test
     void segundaConfirmacaoEhRejeitada() {
         String token = token(AppointmentAction.CONFIRM);
         actionService.execute(token);
