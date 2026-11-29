@@ -35,7 +35,7 @@ public class Review {
     @Column (nullable = false)
     private Integer nota;
     
-    @Column (nullable = false)
+    @Column(length = 1000)
     private String comentario; 
     
     @Column(name = "data_postagem", nullable = false)

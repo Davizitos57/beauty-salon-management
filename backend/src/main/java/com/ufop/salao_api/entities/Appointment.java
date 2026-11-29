@@ -64,4 +64,6 @@ public class Appointment {
 
     /** Momento em que o e-mail de lembrete (24h antes) foi enviado; nulo se ainda não foi. */
     private LocalDateTime reminderSentAt;
+
+    private LocalDateTime reviewRequestSentAt;
 }
