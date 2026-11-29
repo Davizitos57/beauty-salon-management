@@ -16,8 +16,16 @@ public class ClientService {
     }
 
     Client findOrCreateClient(Client clientDto) {
-        Client client = clientRepository.findByCellphoneNumber(clientDto.getCellphoneNumber());
+        String raw = clientDto.getCellphoneNumber();
+        String digits = raw == null ? "" : raw.replaceAll("\\D", "");
+        String normalized = digits.isEmpty() ? raw : digits;
+
+        Client client = clientRepository.findByCellphoneNumber(normalized);
+        if (client == null && raw != null && !raw.equals(normalized)) {
+            client = clientRepository.findByCellphoneNumber(raw);
+        }
         if (client == null) {
+            clientDto.setCellphoneNumber(normalized);
             return clientRepository.save(clientDto);
         }
         return client;
