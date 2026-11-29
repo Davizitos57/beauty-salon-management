@@ -1,9 +1,11 @@
-package com.ufop.salao_api.services;
+package com.ufop.salao_api.services.jobs;
 
 import com.ufop.salao_api.entities.Appointment;
 import com.ufop.salao_api.entities.enums.AppointmentStatus;
 import com.ufop.salao_api.repositories.AppointmentRepository;
 import com.ufop.salao_api.services.token.AppointmentTokenService;
+import com.ufop.salao_api.services.AppointmentHistoryService;
+import com.ufop.salao_api.services.AppointmentNotificationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;

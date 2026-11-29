@@ -261,9 +261,6 @@ public class AppointmentService {
         return item;
     }
 
-    /**
-     * Primeiro profissional (por nome) habilitado para o serviço, ativo e livre em {@code [inicio, fim)}.
-     */
     private Professional escolherProfissional(SalonService service, LocalDateTime inicio, LocalDateTime fim,
                                               List<AppointmentItem> itensPreparados) {
         return primeiroProfissionalLivre(service, inicio, fim, itensPreparados, null)
@@ -308,10 +305,6 @@ public class AppointmentService {
             });
     }
 
-    /**
-     * Regra única de disponibilidade de um item: vazio quando cabe, senão o motivo da recusa.
-     * Usada ao criar, ao remarcar e ao calcular os horários oferecidos.
-     */
     private Optional<String> motivoIndisponivel(UUID professionalId, LocalDateTime inicio, LocalDateTime fim,
                                                 List<AppointmentItem> itensPreparados, UUID ignoredAppointmentId) {
         if (!inicio.isAfter(LocalDateTime.now(clock))) {
@@ -362,12 +355,10 @@ public class AppointmentService {
             AppointmentItemStatus.CANCELED, ignoredAppointmentId);
     }
 
-    /** Agendamento que ainda pode ser remarcado, com os serviços que seriam deslocados. */
     private record ReagendamentoPossivel(Appointment appointment, List<AppointmentItem> todos,
                                          List<AppointmentItem> ativos, LocalDateTime inicioAnterior) {
     }
 
-    /** Validações comuns ao reagendar e ao listar os horários possíveis para reagendar. */
     private ReagendamentoPossivel carregarReagendamento(UUID id) {
         Appointment appointment = repository.findById(id)
             .orElseThrow(() -> new RecursoNaoEncontradoException("Agendamento não encontrado"));
@@ -393,12 +384,6 @@ public class AppointmentService {
         return new ReagendamentoPossivel(appointment, itens, ativos, inicioAnterior);
     }
 
-    /**
-     * Horários de início em que o agendamento inteiro pode ser remarcado para {@code date}: os
-     * serviços não cancelados são deslocados juntos (mesma distância entre eles, mesmos profissionais),
-     * como em {@link #rescheduleAppointment}. O próprio agendamento não conta como conflito e o
-     * horário atual não é oferecido.
-     */
     @Transactional(readOnly = true)
     public AvailabilityResponse getRescheduleAvailability(UUID appointmentId, LocalDate date) {
         ReagendamentoPossivel base = carregarReagendamento(appointmentId);
@@ -420,7 +405,6 @@ public class AppointmentService {
         return new AvailabilityResponse(date, servicos.get(0), duracaoTotal, disponiveis, servicos);
     }
 
-    /** O bloco deslocado para {@code novoInicio} cabe para todos os serviços? Não altera as entidades. */
     private boolean blocoCabe(List<AppointmentItem> ordenados, LocalDateTime novoInicio, UUID ignoredAppointmentId) {
         Duration deslocamento = Duration.between(ordenados.get(0).getStartDateTime(), novoInicio);
         List<AppointmentItem> validados = new ArrayList<>();
@@ -438,10 +422,6 @@ public class AppointmentService {
         return true;
     }
 
-    /**
-     * Inícios candidatos no dia: a partir do começo de cada expediente ativo dos profissionais,
-     * em passos de {@code passoMinutos}. Quem decide se cabe é a regra de disponibilidade.
-     */
     private List<LocalDateTime> candidatosDe(List<UUID> professionalIds, LocalDate date, int passoMinutos) {
         TreeSet<LocalDateTime> candidatos = new TreeSet<>();
         for (UUID professionalId : professionalIds) {
@@ -460,11 +440,6 @@ public class AppointmentService {
         return List.copyOf(candidatos);
     }
 
-    /**
-     * Horários de início livres para fazer os serviços em sequência (o 2º começa quando o 1º termina,
-     * e assim por diante). Cada serviço usa o primeiro profissional livre, como em {@link #createAppointment},
-     * então todo horário devolvido pode ser agendado com o início encadeado.
-     */
     @Transactional(readOnly = true)
     public AvailabilityResponse getAvailableTimes(List<UUID> serviceIds, LocalDate date) {
         if (serviceIds == null || serviceIds.isEmpty()) {

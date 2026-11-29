@@ -45,11 +45,6 @@ public class AppointmentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(AppointmentResponse.from(appointment));
     }
 
-    /**
-     * Horários de início livres. Aceita {@code serviceIds} (repetido ou separado por vírgula) para
-     * serviços feitos em sequência; {@code serviceId} segue valendo para um serviço só.
-     * {@code professionalId} só vale com um serviço.
-     */
     @GetMapping("/availability")
     public ResponseEntity<AvailabilityResponse> verHorariosLivres(
             @RequestParam(required = false) UUID serviceId,
