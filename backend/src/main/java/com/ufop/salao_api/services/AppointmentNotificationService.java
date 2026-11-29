@@ -14,6 +14,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -21,22 +25,27 @@ import org.springframework.web.util.UriComponentsBuilder;
 @Service
 public class AppointmentNotificationService {
 
-    /** Rota do React que recebe o token e mostra a tela de confirmar/cancelar. */
     static final String ACTION_PATH = "/agendamento/acao";
 
     private final EmailService emailService;
     private final AppointmentEmailTemplate emailTemplate;
     private final AppointmentTokenService tokenService;
     private final String frontendUrl;
+    private final Clock clock;
+
+    static final Duration MIN_ACTION_WINDOW = Duration.ofHours(1);
+    static final Duration MAX_ACTION_VALIDITY = Duration.ofHours(72);
 
     public AppointmentNotificationService(EmailService emailService,
                                           AppointmentEmailTemplate emailTemplate,
                                           AppointmentTokenService tokenService,
-                                          @Value("${app.frontend-url}") String frontendUrl) {
+                                          @Value("${app.frontend-url}") String frontendUrl,
+                                          Clock clock) {
         this.emailService = emailService;
         this.emailTemplate = emailTemplate;
         this.tokenService = tokenService;
         this.frontendUrl = frontendUrl;
+        this.clock = clock;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -53,11 +62,6 @@ public class AppointmentNotificationService {
         emailService.sendEmail(email);
     }
 
-    /**
-     * Lembrete enviado 24h antes, com os botões de confirmar e cancelar.
-     *
-     * @return {@code true} se o e-mail foi enviado com sucesso
-     */
     public boolean sendReminder(Appointment appointment) {
         if (!hasEmail(appointment)) {
             return false;
@@ -73,6 +77,34 @@ public class AppointmentNotificationService {
         email.setSubject("Lembrete: confirme seu horário de amanhã - Salão da Elisete");
         email.setText(emailTemplate.reminderText(appointment, confirmUrl, cancelUrl, confirmToken.expiresAt()));
         email.setHtml(emailTemplate.reminderHtml(appointment, confirmUrl, cancelUrl, confirmToken.expiresAt()));
+
+        return emailService.sendEmail(email).getStatusEmail() == StatusEmail.SENT;
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean sendRescheduled(Appointment appointment, LocalDateTime previousStart, String reason) {
+        if (!hasEmail(appointment)) {
+            return false;
+        }
+
+        Duration untilStart = Duration.between(LocalDateTime.now(clock), AppointmentSchedule.firstStart(appointment));
+        String confirmUrl = null;
+        String cancelUrl = null;
+        Instant expiresAt = null;
+        if (untilStart.compareTo(MIN_ACTION_WINDOW) >= 0) {
+            Duration validity = untilStart.compareTo(MAX_ACTION_VALIDITY) < 0 ? untilStart : MAX_ACTION_VALIDITY;
+            AppointmentToken confirmToken = tokenService.generate(appointment, AppointmentAction.CONFIRM, validity);
+            AppointmentToken cancelToken = tokenService.generate(appointment, AppointmentAction.CANCEL, validity);
+            confirmUrl = actionUrl(confirmToken);
+            cancelUrl = actionUrl(cancelToken);
+            expiresAt = confirmToken.expiresAt();
+        }
+
+        Email email = new Email();
+        email.setEmailTo(appointment.getClient().getEmail());
+        email.setSubject("Seu horário foi alterado - Salão da Elisete");
+        email.setText(emailTemplate.rescheduledText(appointment, previousStart, reason, confirmUrl, cancelUrl, expiresAt));
+        email.setHtml(emailTemplate.rescheduledHtml(appointment, previousStart, reason, confirmUrl, cancelUrl, expiresAt));
 
         return emailService.sendEmail(email).getStatusEmail() == StatusEmail.SENT;
     }

@@ -11,30 +11,18 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
-/**
- * Envia o e-mail de lembrete com os botões de confirmar/cancelar.
- *
- * <p>Seleciona agendamentos {@code SCHEDULED}, ainda sem lembrete, cujo primeiro serviço começa em
- * {@code (agora + 12h, agora + 24h]}:
- * <ul>
- *   <li>limite superior de 24h: o lembrete sai ~24h antes;</li>
- *   <li>limite inferior de 12h: o token (válido por 12h) sempre expira antes do
- *       atendimento. Também cobre agendamentos criados com menos de 24h de
- *       antecedência e execuções perdidas (servidor fora do ar).</li>
- * </ul>
- * {@code reminderSentAt} evita reenvio; se o envio falhar, tenta de novo na próxima execução.
- *
- * <p>Quando o envio dá certo, o agendamento passa de {@code SCHEDULED} para
- * {@code PENDING_CONFIRMATION} (aguardando a resposta do cliente) e a mudança é
- * registrada no histórico.
- */
 @Slf4j
 @Component
 public class AppointmentReminderJob {
 
     static final Duration REMIND_BEFORE = Duration.ofHours(24);
+
+    static final Set<AppointmentStatus> REMINDER_STATUSES =
+            EnumSet.of(AppointmentStatus.SCHEDULED, AppointmentStatus.RESCHEDULED);
 
     private final AppointmentRepository repository;
     private final AppointmentNotificationService notificationService;
@@ -54,10 +42,10 @@ public class AppointmentReminderJob {
     @Scheduled(fixedDelayString = "${app.reminder.fixed-delay:PT15M}", initialDelayString = "PT1M")
     public void sendReminders() {
         LocalDateTime now = LocalDateTime.now(clock);
-        LocalDateTime from = now.plus(AppointmentTokenService.VALIDITY); // exclusivo
-        LocalDateTime to = now.plus(REMIND_BEFORE);                      // inclusivo
+        LocalDateTime from = now.plus(AppointmentTokenService.VALIDITY);
+        LocalDateTime to = now.plus(REMIND_BEFORE);
 
-        List<Appointment> candidates = repository.findReminderCandidates(AppointmentStatus.SCHEDULED, from, to);
+        List<Appointment> candidates = repository.findReminderCandidates(REMINDER_STATUSES, from, to);
 
         int sent = 0;
         for (Appointment appointment : candidates) {

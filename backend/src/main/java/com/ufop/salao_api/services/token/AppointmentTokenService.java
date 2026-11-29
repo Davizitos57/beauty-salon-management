@@ -19,18 +19,6 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.UUID;
 
-/**
- * Gera e valida tokens de ação (confirmar/cancelar) sem armazená-los no banco.
- *
- * <p>Formato: {@code base64url(payload) + "." + base64url(HMAC-SHA256(chave, base64url(payload)))}
- * com {@code payload = "v1|<uuid do agendamento>|<ação>|<expira em, epoch s>|<inícios dos serviços>"}.
- *
- * <p>A segurança vem da assinatura: sem a chave secreta não é possível forjar
- * nem alterar um token (trocar o UUID, a ação ou a validade invalida a assinatura).
- * Os horários de início de todos os serviços fazem parte da assinatura, então reagendar invalida
- * tokens antigos. A repetição da ação é barrada pela regra de status
- * ({@link AppointmentAction#isAllowedFrom}).
- */
 @Component
 public class AppointmentTokenService {
 
@@ -58,10 +46,14 @@ public class AppointmentTokenService {
     }
 
     public AppointmentToken generate(Appointment appointment, AppointmentAction action) {
+        return generate(appointment, action, VALIDITY);
+    }
+
+    public AppointmentToken generate(Appointment appointment, AppointmentAction action, Duration validity) {
         if (appointment.getId() == null) {
             throw new IllegalArgumentException("O agendamento precisa estar salvo para gerar um token");
         }
-        Instant expiresAt = clock.instant().plus(VALIDITY);
+        Instant expiresAt = clock.instant().plus(validity);
 
         String payload = String.join("|",
                 VERSION,
@@ -76,10 +68,6 @@ public class AppointmentTokenService {
         return new AppointmentToken(encodedPayload + "." + signature, Instant.ofEpochSecond(expiresAt.getEpochSecond()));
     }
 
-    /**
-     * Verifica formato, assinatura e validade. Não consulta o banco: quem chama
-     * deve conferir {@link AppointmentTokenPayload#matches(Appointment)}.
-     */
     public AppointmentTokenPayload validate(String token) {
         if (token == null || token.isBlank()) {
             throw malformed();
@@ -99,7 +87,6 @@ public class AppointmentTokenService {
             throw malformed();
         }
 
-        // Comparação em tempo constante, antes de interpretar o conteúdo.
         if (!MessageDigest.isEqual(sign(encodedPayload), providedSignature)) {
             throw new InvalidTokenException(Reason.BAD_SIGNATURE, "Link inválido.");
         }
@@ -129,7 +116,7 @@ public class AppointmentTokenService {
                     AppointmentAction.valueOf(parts[2]),
                     Instant.ofEpochSecond(Long.parseLong(parts[3])),
                     parts[4]);
-        } catch (IllegalArgumentException e) { // inclui NumberFormatException
+        } catch (IllegalArgumentException e) {
             throw malformed();
         }
     }

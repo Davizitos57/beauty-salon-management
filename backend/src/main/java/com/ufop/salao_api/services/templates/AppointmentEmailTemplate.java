@@ -16,10 +16,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Monta o conteúdo (HTML + texto puro) dos e-mails de agendamento.
- * Os HTMLs ficam em {@code resources/templates/email/}.
- */
 @Component
 public class AppointmentEmailTemplate {
 
@@ -37,11 +33,9 @@ public class AppointmentEmailTemplate {
         this.clock = clock;
     }
 
-    /** Um serviço já formatado para exibição no e-mail. */
     public record ItemView(String serviceName, String professionalName, String timeRange) {
     }
 
-    // ---------------------------------------------------------------- criação
 
     public String createdHtml(Appointment appointment, List<AppointmentItem> items) {
         return templateEngine.process("email/appointment-created", baseContext(appointment, items));
@@ -79,7 +73,6 @@ public class AppointmentEmailTemplate {
         );
     }
 
-    // --------------------------------------------------------------- lembrete
 
     public String reminderHtml(Appointment appointment, String confirmUrl, String cancelUrl, Instant expiresAt) {
         Context context = baseContext(appointment, appointment.getItems());
@@ -123,7 +116,75 @@ public class AppointmentEmailTemplate {
         );
     }
 
-    // ---------------------------------------------------------------- helpers
+
+    public String rescheduledHtml(Appointment appointment, LocalDateTime previousStart, String reason,
+                                  String confirmUrl, String cancelUrl, Instant expiresAt) {
+        Context context = rescheduledContext(appointment, previousStart, reason);
+        context.setVariable("hasActions", confirmUrl != null && cancelUrl != null);
+        context.setVariable("confirmUrl", confirmUrl);
+        context.setVariable("cancelUrl", cancelUrl);
+        context.setVariable("expiresAt", expiresAt == null ? null : formatExpires(expiresAt));
+        return templateEngine.process("email/appointment-rescheduled", context);
+    }
+
+    public String rescheduledText(Appointment appointment, LocalDateTime previousStart, String reason,
+                                  String confirmUrl, String cancelUrl, Instant expiresAt) {
+        List<AppointmentItem> items = appointment.getItems();
+        String reasonBlock = normalize(reason) == null ? "" : "Motivo: " + normalize(reason) + "\n\n";
+        String actions = confirmUrl != null && cancelUrl != null
+                ? """
+                Os links do e-mail anterior deixaram de valer. Para o novo horário:
+
+                Confirmar novo horário:
+                %s
+
+                Não poderá nesse horário? Cancele para liberarmos a vaga:
+                %s
+
+                Os links ficam disponíveis até %s. Depois disso, entre em contato
+                com o salão informando o código da sua reserva.
+                """.formatted(confirmUrl, cancelUrl, formatExpires(expiresAt))
+                : """
+                Os links do e-mail anterior deixaram de valer. Para confirmar ou cancelar,
+                entre em contato com o salão informando o código da sua reserva.
+                """;
+        return """
+                Olá, %s! Tudo bem?
+
+                Precisamos alterar o horário do seu atendimento no Salão da Elisete.
+                Pedimos desculpas pelo transtorno.
+
+                Código da reserva: %s
+
+                Horário anterior: %s (%s), %s
+                Novo horário:     %s (%s), %s
+
+                %s%s
+                Atenciosamente,
+                Equipe Salão da Elisete
+                """.formatted(
+                appointment.getClient().getName(),
+                appointment.getReservationCode(),
+                previousStart.format(DATE), previousStart.format(WEEKDAY), previousStart.format(TIME),
+                formatDate(items), formatWeekday(items), firstStart(items).format(TIME),
+                itemsText(items) + reasonBlock,
+                actions
+        );
+    }
+
+    private Context rescheduledContext(Appointment appointment, LocalDateTime previousStart, String reason) {
+        Context context = baseContext(appointment, appointment.getItems());
+        context.setVariable("previousDate", previousStart.format(DATE));
+        context.setVariable("previousWeekday", previousStart.format(WEEKDAY));
+        context.setVariable("previousTime", previousStart.format(TIME));
+        context.setVariable("reason", normalize(reason));
+        return context;
+    }
+
+    private static String normalize(String text) {
+        return text == null || text.isBlank() ? null : text.trim();
+    }
+
 
     private Context baseContext(Appointment appointment, List<AppointmentItem> items) {
         Context context = new Context(PT_BR);
@@ -179,7 +240,6 @@ public class AppointmentEmailTemplate {
         return firstStart(items).format(WEEKDAY);
     }
 
-    /** "14:00 às 15:00"; inclui a data quando o serviço cai em outro dia. */
     private static String formatTimeRange(AppointmentItem item, LocalDate firstDate) {
         String range = item.getStartDateTime().format(TIME) + " às " + item.getEndDateTime().format(TIME);
         LocalDate itemDate = item.getStartDateTime().toLocalDate();
