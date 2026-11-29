@@ -99,5 +99,10 @@ export function errorMessage(
     code === 'NETWORK'
       ? 'Verifique sua conexão e tente novamente.'
       : 'Entre em contato com o salão informando o código da reserva.'
-  return { title: ERROR_TITLES[code], description: backendDetail || fallback }
+  // Link antigo: o horário mudou. O e-mail de alteração mais recente traz os botões que valem.
+  const description =
+    code === 'STALE' && backendDetail
+      ? `${backendDetail} Se você recebeu um e-mail de alteração de horário, use os botões dele.`
+      : backendDetail || fallback
+  return { title: ERROR_TITLES[code], description }
 }

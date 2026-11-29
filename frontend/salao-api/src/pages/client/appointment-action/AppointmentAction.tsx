@@ -174,6 +174,11 @@ export default function AppointmentAction({ token }: { token: string | null }) {
     <Shell>
       <Card className="p-6">
         <h1 className="font-display text-2xl text-foreground">{copy.pageTitle}</h1>
+        {preview.status === 'RESCHEDULED' && (
+          <p className="mt-2 text-sm text-muted-foreground">
+            O salão alterou o horário do seu atendimento. Confira o novo horário abaixo.
+          </p>
+        )}
         <div className="mt-4">
           <AppointmentSummary preview={preview} />
         </div>
