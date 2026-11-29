@@ -2,6 +2,7 @@ export type AppointmentActionType = 'CONFIRM' | 'CANCEL'
 
 export type BackendAppointmentStatus =
   | 'SCHEDULED'
+  | 'PENDING_CONFIRMATION'
   | 'CONFIRMED'
   | 'CONCLUDED'
   | 'DENIED'

@@ -44,6 +44,7 @@ export function formatDateTime(instant: string): string {
 
 const STATUS_LABELS: Record<BackendAppointmentStatus, string> = {
   SCHEDULED: 'Agendado',
+  PENDING_CONFIRMATION: 'Aguardando confirmação',
   CONFIRMED: 'Confirmado',
   CONCLUDED: 'Concluído',
   DENIED: 'Cancelado',

@@ -150,6 +150,12 @@ const statusConfig: Record<AppointmentStatus, { label: string; dot: string; bg: 
     bg: 'bg-info/10',
     text: 'text-info',
   },
+  pendente_confirmacao: {
+    label: 'Aguardando confirmação',
+    dot: 'bg-warning',
+    bg: 'bg-warning/10',
+    text: 'text-warning-foreground',
+  },
   confirmado: {
     label: 'Confirmado',
     dot: 'bg-success',

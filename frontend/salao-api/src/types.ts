@@ -1,4 +1,10 @@
-export type AppointmentStatus = 'agendado' | 'confirmado' | 'concluido' | 'cancelado' | 'reagendado'
+export type AppointmentStatus =
+  | 'agendado'
+  | 'pendente_confirmacao'
+  | 'confirmado'
+  | 'concluido'
+  | 'cancelado'
+  | 'reagendado'
 export type QuestionStatus = 'pendente' | 'respondido'
 
 export interface Service {
