@@ -55,4 +55,18 @@ public final class AppointmentSchedule {
                 .map(item -> item.getStartDateTime().toString())
                 .collect(Collectors.joining(","));
     }
+
+    public static String serviceNames(Appointment appointment) {
+        return sortedItems(appointment).stream()
+                .map(item -> item.getService().getName())
+                .distinct()
+                .collect(Collectors.joining(", "));
+    }
+
+    public static String professionalNames(Appointment appointment) {
+        return sortedItems(appointment).stream()
+                .map(item -> item.getProfessional().getName())
+                .distinct()
+                .collect(Collectors.joining(", "));
+    }
 }
