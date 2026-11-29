@@ -10,6 +10,14 @@ const FRONT_STATUS: Record<BackendAppointmentStatus, AppointmentStatus> = {
   RESCHEDULED: 'reagendado',
 }
 
+const BACKEND_STATUS = Object.fromEntries(
+  Object.entries(FRONT_STATUS).map(([backend, front]) => [front, backend]),
+) as Record<AppointmentStatus, BackendAppointmentStatus>
+
 export function toFrontStatus(status: BackendAppointmentStatus): AppointmentStatus {
   return FRONT_STATUS[status]
+}
+
+export function toBackendStatus(status: AppointmentStatus): BackendAppointmentStatus {
+  return BACKEND_STATUS[status]
 }
