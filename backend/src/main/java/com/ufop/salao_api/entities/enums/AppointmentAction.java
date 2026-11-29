@@ -8,7 +8,9 @@ public enum AppointmentAction {
             EnumSet.of(AppointmentStatus.SCHEDULED, AppointmentStatus.PENDING_CONFIRMATION, AppointmentStatus.RESCHEDULED)),
     CANCEL(AppointmentStatus.DENIED,
             EnumSet.of(AppointmentStatus.SCHEDULED, AppointmentStatus.PENDING_CONFIRMATION, AppointmentStatus.CONFIRMED,
-                    AppointmentStatus.RESCHEDULED));
+                    AppointmentStatus.RESCHEDULED)),
+    /** Link de avaliação do atendimento; não altera o status do agendamento. */
+    REVIEW(null, EnumSet.of(AppointmentStatus.CONCLUDED, AppointmentStatus.CONFIRMED));
 
     private final AppointmentStatus targetStatus;
     private final Set<AppointmentStatus> allowedFrom;

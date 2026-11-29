@@ -40,6 +40,7 @@ public class AppointmentActionService {
     @Transactional(readOnly = true)
     public AppointmentActionPreviewResponse preview(String token) {
         AppointmentTokenPayload payload = tokenService.validate(token);
+        requireStatusAction(payload);
         Appointment appointment = loadMatching(payload);
 
         List<AppointmentItem> items = AppointmentSchedule.sortedItems(appointment);
@@ -72,6 +73,7 @@ public class AppointmentActionService {
     @Transactional
     public AppointmentActionResponse execute(String token) {
         AppointmentTokenPayload payload = tokenService.validate(token);
+        requireStatusAction(payload);
         Appointment appointment = loadMatching(payload);
 
         if (!payload.action().isAllowedFrom(appointment.getStatus())) {
@@ -82,6 +84,12 @@ public class AppointmentActionService {
 
         Appointment updated = appointmentService.updateAppointment(appointment.getId(), payload.action().getTargetStatus());
         return new AppointmentActionResponse(payload.action(), updated.getStatus(), updated.getReservationCode());
+    }
+
+    private static void requireStatusAction(AppointmentTokenPayload payload) {
+        if (payload.action().getTargetStatus() == null) {
+            throw new AppointmentActionNotAllowedException("Este link não serve para confirmar ou cancelar o agendamento.");
+        }
     }
 
     private static String joinDistinct(Stream<String> names) {
