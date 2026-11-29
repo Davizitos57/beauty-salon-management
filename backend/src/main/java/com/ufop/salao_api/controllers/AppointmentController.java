@@ -1,11 +1,16 @@
 package com.ufop.salao_api.controllers;
 
+import com.ufop.salao_api.controllers.payloads.agenda.AgendaResponse;
+import com.ufop.salao_api.controllers.payloads.agenda.AgendaView;
 import com.ufop.salao_api.controllers.payloads.appointment.AppointmentRequest;
+import com.ufop.salao_api.controllers.payloads.appointment.AppointmentRescheduleRequest;
 import com.ufop.salao_api.controllers.payloads.appointment.AppointmentResponse;
 import com.ufop.salao_api.controllers.payloads.appointment.AppointmentStatusRequest;
 import com.ufop.salao_api.controllers.payloads.appointment.AvailabilityResponse;
 import com.ufop.salao_api.entities.Appointment;
 import com.ufop.salao_api.entities.AppointmentHistory;
+import com.ufop.salao_api.entities.enums.AppointmentStatus;
+import com.ufop.salao_api.services.AgendaService;
 import com.ufop.salao_api.services.AppointmentHistoryService;
 import com.ufop.salao_api.services.AppointmentService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +35,9 @@ public class AppointmentController {
     @Autowired
     private AppointmentHistoryService appointmentHistoryService;
 
+    @Autowired
+    private AgendaService agendaService;
+
     @PostMapping
     public ResponseEntity<AppointmentResponse> criarAgendamento(@Valid @RequestBody AppointmentRequest request) {
         Appointment appointment = appointmentService.createAppointment(request);
@@ -37,9 +45,19 @@ public class AppointmentController {
     }
 
     @GetMapping("/availability")
-    public ResponseEntity<AvailabilityResponse> verHorariosLivres(@RequestParam UUID serviceId, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        AvailabilityResponse response = appointmentService.getAvailableTimes(serviceId, date);
+    public ResponseEntity<AvailabilityResponse> verHorariosLivres(@RequestParam UUID serviceId, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) UUID professionalId) {
+        AvailabilityResponse response = appointmentService.getAvailableTimes(serviceId, date, professionalId);
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/agenda")
+    public ResponseEntity<AgendaResponse> buscarAgenda(
+            @RequestParam(defaultValue = "DAILY") AgendaView view,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(name = "status", required = false) List<AppointmentStatus> statuses,
+            @RequestParam(required = false) UUID professionalId) {
+        return ResponseEntity.ok(agendaService.getAgenda(view, date, statuses, professionalId));
     }
 
     @GetMapping("/{id}/history")
@@ -47,11 +65,16 @@ public class AppointmentController {
         return ResponseEntity.ok(appointmentHistoryService.buscarPorAgendamento(id));
     }
 
-    //Limitar somente o admin e os profissionais envolvidos depois
     @PatchMapping("/{id}/status")
     public ResponseEntity<AppointmentResponse> atualizarStatus(@PathVariable UUID id, @RequestBody AppointmentStatusRequest request) {
         Appointment atualizado = appointmentService.updateAppointment(id, request.status());
         return ResponseEntity.ok(AppointmentResponse.from(atualizado));
+    }
+
+    @PatchMapping("/{id}/reschedule")
+    public ResponseEntity<AppointmentResponse> reagendar(@PathVariable UUID id, @Valid @RequestBody AppointmentRescheduleRequest request) {
+        Appointment reagendado = appointmentService.rescheduleAppointment(id, request.date(), request.startTime(), request.reason());
+        return ResponseEntity.ok(AppointmentResponse.from(reagendado));
     }
 
 }

@@ -15,4 +15,8 @@ public interface AppointmentItemRepository extends JpaRepository<AppointmentItem
 
     boolean existsByProfessionalIdAndStartDateTimeLessThanAndEndDateTimeGreaterThanAndStatusNot(UUID professionalId, LocalDateTime endDateTime, LocalDateTime startDateTime,
         AppointmentItemStatus status);
+
+    boolean existsByProfessionalIdAndStartDateTimeLessThanAndEndDateTimeGreaterThanAndStatusNotAndAppointmentIdNot(
+        UUID professionalId, LocalDateTime endDateTime, LocalDateTime startDateTime,
+        AppointmentItemStatus status, UUID appointmentId);
 }

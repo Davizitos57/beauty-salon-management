@@ -37,9 +37,18 @@ public class AppointmentHistoryService {
     @Transactional
     public AppointmentHistory registrarReagendamento(Appointment appointment, AppointmentStatus previousStatus, LocalDate previousDate, LocalTime previousTime,
         LocalDate newDate, LocalTime newTime) {
+        return registrarReagendamento(appointment, previousStatus, previousDate, previousTime, newDate, newTime, null);
+    }
 
-        AppointmentHistory history = new AppointmentHistory(appointment, AppointmentHistoryType.RESCHEDULED, previousStatus, AppointmentStatus.RESCHEDULED, 
-                previousDate, previousTime, newDate, newTime, "Agendamento reagendado");
+    @Transactional
+    public AppointmentHistory registrarReagendamento(Appointment appointment, AppointmentStatus previousStatus, LocalDate previousDate, LocalTime previousTime,
+        LocalDate newDate, LocalTime newTime, String reason) {
+
+        String descricao = "Agendamento reagendado"
+            + (reason == null || reason.isBlank() ? "" : ": " + reason.trim());
+
+        AppointmentHistory history = new AppointmentHistory(appointment, AppointmentHistoryType.RESCHEDULED, previousStatus, AppointmentStatus.RESCHEDULED,
+                previousDate, previousTime, newDate, newTime, descricao);
 
         return appointmentHistoryRepository.save(history);
     }

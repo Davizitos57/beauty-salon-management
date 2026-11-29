@@ -1,10 +1,13 @@
 package com.ufop.salao_api.services;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -65,6 +68,9 @@ public class AppointmentService {
 
     @Autowired
     AppointmentNotificationService appointmentNotificationService;
+
+    @Autowired
+    private Clock clock;
 
     private static final Logger log = LoggerFactory.getLogger(AppointmentService.class);
 
@@ -137,18 +143,30 @@ public class AppointmentService {
 
     @Transactional(readOnly = true)
     public AvailabilityResponse getAvailableTimes(UUID serviceId, LocalDate date) {
+        return getAvailableTimes(serviceId, date, null);
+    }
+
+    @Transactional(readOnly = true)
+    public AvailabilityResponse getAvailableTimes(UUID serviceId, LocalDate date, UUID professionalId) {
         SalonService service = serviceRepository.findById(serviceId).orElseThrow(() -> new RuntimeException("Service not found"));
 
         int durationMinutes = service.getDuration();
         DayOfWeek dayOfWeek = date.getDayOfWeek();
+        LocalDateTime now = LocalDateTime.now(clock);
 
         List<ProfessionalService> professionalServices = professionalServiceRepository.findByServiceId(serviceId);
         List<LocalTime> availableTimes = new ArrayList<>();
 
         for (ProfessionalService professionalService : professionalServices) {
             Professional professional = professionalService.getProfessional();
-            UUID professionalId = professional.getId();
-            List<Schedule> schedules = scheduleRepository.findByProfessionalIdAndDayOfWeek(professionalId, dayOfWeek);
+            if (professional == null || !professional.isActive()) {
+                continue;
+            }
+            UUID currentProfessionalId = professional.getId();
+            if (professionalId != null && !professionalId.equals(currentProfessionalId)) {
+                continue;
+            }
+            List<Schedule> schedules = scheduleRepository.findByProfessionalIdAndDayOfWeek(currentProfessionalId, dayOfWeek);
 
             for (Schedule schedule : schedules) {
                 if (!schedule.isActive()) {
@@ -166,8 +184,8 @@ public class AppointmentService {
                 while (!current.plusMinutes(durationMinutes).isAfter(end)) {
                     LocalDateTime appointmentStart = LocalDateTime.of(date, current);
                     LocalDateTime appointmentEnd = appointmentStart.plusMinutes(durationMinutes);
-                    boolean hasConflict = hasAppointmentConflict(professionalId, appointmentStart, appointmentEnd);
-                    if (!hasConflict) {
+                    boolean hasConflict = hasAppointmentConflict(currentProfessionalId, appointmentStart, appointmentEnd, null);
+                    if (appointmentStart.isAfter(now) && !hasConflict) {
                         availableTimes.add(current);
                     }
                     current = current.plusMinutes(durationMinutes);
@@ -180,26 +198,34 @@ public class AppointmentService {
     }
 
 
-    private AppointmentItem montarItem(Appointment appointment, AppointmentItemRequest request) {
-        if (request == null || request.serviceId() == null || request.professionalId() == null || request.date() == null || request.startTime() == null) {
+    private AppointmentItem montarItem(Appointment appointment, AppointmentItemRequest request, List<AppointmentItem> itensPreparados) {
+        if (request == null || request.serviceId() == null || request.date() == null || request.startTime() == null) {
             throw new IllegalArgumentException("Dados obrigatórios do item não informados");
         }
 
         SalonService service = serviceRepository.findById(request.serviceId())
             .orElseThrow(() -> new RecursoNaoEncontradoException("Serviço não encontrado"));
 
-        Professional professional = professionalRepository.findById(request.professionalId())
-            .orElseThrow(() -> new RecursoNaoEncontradoException("Profissional não encontrado"));
-
-        if (!service.isActive() || !professional.isActive()) {
+        if (!service.isActive()) {
             throw new IllegalArgumentException("Serviço ou profissional inativo");
         }
 
-        boolean habilitado = professionalServiceRepository.findByServiceId(service.getId()).stream()
-            .anyMatch(ps -> ps.getProfessional() != null && ps.getProfessional().getId().equals(professional.getId()));
+        Professional professional = null;
+        if (request.professionalId() != null) {
+            professional = professionalRepository.findById(request.professionalId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Profissional não encontrado"));
 
-        if (!habilitado) {
-            throw new IllegalArgumentException("Profissional não habilitado para este serviço");
+            if (!professional.isActive()) {
+                throw new IllegalArgumentException("Serviço ou profissional inativo");
+            }
+
+            UUID professionalId = professional.getId();
+            boolean habilitado = professionalServiceRepository.findByServiceId(service.getId()).stream()
+                .anyMatch(ps -> ps.getProfessional() != null && ps.getProfessional().getId().equals(professionalId));
+
+            if (!habilitado) {
+                throw new IllegalArgumentException("Profissional não habilitado para este serviço");
+            }
         }
 
         if (service.getDuration() == null || service.getDuration() <= 0 || service.getPrice() == null || service.getPrice().signum() < 0) {
@@ -208,6 +234,11 @@ public class AppointmentService {
 
         LocalDateTime inicio = LocalDateTime.of(request.date(),request.startTime());
         LocalDateTime fim = inicio.plusMinutes(service.getDuration());
+
+        if (professional == null) {
+            professional = escolherProfissional(service, inicio, fim, itensPreparados);
+        }
+
         AppointmentItem item = new AppointmentItem();
 
         item.setAppointment(appointment);
@@ -222,13 +253,43 @@ public class AppointmentService {
         return item;
     }
 
+    private Professional escolherProfissional(SalonService service, LocalDateTime inicio, LocalDateTime fim,
+                                              List<AppointmentItem> itensPreparados) {
+        return professionalServiceRepository.findByServiceId(service.getId()).stream()
+            .map(ProfessionalService::getProfessional)
+            .filter(professional -> professional != null && professional.isActive())
+            .sorted(Comparator.comparing(Professional::getName, String.CASE_INSENSITIVE_ORDER))
+            .filter(professional -> profissionalLivre(professional.getId(), inicio, fim, itensPreparados, null))
+            .findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("Nenhum profissional disponível no horário solicitado"));
+    }
 
-    private void validarDisponibilidadeItem(AppointmentItem item, List<AppointmentItem> itensPreparados) {
+    private boolean profissionalLivre(UUID professionalId, LocalDateTime inicio, LocalDateTime fim,
+                                      List<AppointmentItem> itensPreparados, UUID ignoredAppointmentId) {
+        return dentroDoExpediente(professionalId, inicio, fim)
+            && !hasAppointmentConflict(professionalId, inicio, fim, ignoredAppointmentId)
+            && !sobrepoeItemDaReserva(professionalId, inicio, fim, itensPreparados);
+    }
+
+    private boolean dentroDoExpediente(UUID professionalId, LocalDateTime inicio, LocalDateTime fim) {
+        return scheduleRepository.findByProfessionalIdAndDayOfWeek(professionalId, inicio.getDayOfWeek()).stream()
+            .anyMatch(schedule -> schedule.isActive() && !schedule.isBlocked() && schedule.getStartTime() != null && schedule.getEndTime() != null
+                && !inicio.toLocalTime().isBefore(schedule.getStartTime()) && !fim.toLocalTime().isAfter(schedule.getEndTime()));
+    }
+
+    private boolean sobrepoeItemDaReserva(UUID professionalId, LocalDateTime inicio, LocalDateTime fim,
+                                          List<AppointmentItem> itensPreparados) {
+        return itensPreparados.stream().anyMatch(outro ->
+            outro.getProfessional().getId().equals(professionalId)
+                && outro.getStartDateTime().isBefore(fim) && outro.getEndDateTime().isAfter(inicio));
+    }
+
+    private void validarDisponibilidadeItem(AppointmentItem item, List<AppointmentItem> itensPreparados, UUID ignoredAppointmentId) {
         LocalDateTime inicio = item.getStartDateTime();
         LocalDateTime fim = item.getEndDateTime();
         UUID professionalId = item.getProfessional().getId();
 
-        if (!inicio.isAfter(LocalDateTime.now())) {
+        if (!inicio.isAfter(LocalDateTime.now(clock))) {
             throw new IllegalArgumentException( "O agendamento deve ser realizado para uma data futura");
         }
 
@@ -236,25 +297,16 @@ public class AppointmentService {
             throw new IllegalArgumentException("Intervalo de atendimento inválido");
         }
 
-        boolean horarioPermitido = scheduleRepository.findByProfessionalIdAndDayOfWeek(professionalId,inicio.getDayOfWeek()).stream()
-            .anyMatch(schedule -> schedule.isActive() && !schedule.isBlocked() && schedule.getStartTime() != null && schedule.getEndTime() != null
-                && !inicio.toLocalTime().isBefore(schedule.getStartTime()) && !fim.toLocalTime().isAfter(schedule.getEndTime()));
-
-        if (!horarioPermitido) {
+        if (!dentroDoExpediente(professionalId, inicio, fim)) {
             throw new IllegalArgumentException("Profissional indisponível no horário solicitado");
         }
 
-        if (hasAppointmentConflict(professionalId, inicio, fim)) {
+        if (hasAppointmentConflict(professionalId, inicio, fim, ignoredAppointmentId)) {
             throw new IllegalArgumentException("Já existe um agendamento neste horário");
         }
 
-        for (AppointmentItem outro : itensPreparados) {
-            boolean mesmoProfissional = outro.getProfessional().getId().equals(professionalId);
-            boolean sobreposicao = outro.getStartDateTime().isBefore(fim) && outro.getEndDateTime().isAfter(inicio);
-
-            if (mesmoProfissional && sobreposicao) {
-                throw new IllegalArgumentException("Existem serviços conflitantes na mesma reserva");
-            }
+        if (sobrepoeItemDaReserva(professionalId, inicio, fim, itensPreparados)) {
+            throw new IllegalArgumentException("Existem serviços conflitantes na mesma reserva");
         }
     }
 
@@ -266,19 +318,92 @@ public class AppointmentService {
         List<AppointmentItem> itensPreparados = new ArrayList<>();
 
         for (AppointmentItemRequest request : requests) {
-            AppointmentItem item = montarItem(appointment, request);
-            validarDisponibilidadeItem(item, itensPreparados);
+            AppointmentItem item = montarItem(appointment, request, itensPreparados);
+            validarDisponibilidadeItem(item, itensPreparados, null);
             itensPreparados.add(item);
         }
 
         return itensPreparados;
     }
 
-    private boolean hasAppointmentConflict(UUID professionalId, LocalDateTime start, LocalDateTime end) {
-        return appointmentItemRepository.existsByProfessionalIdAndStartDateTimeLessThanAndEndDateTimeGreaterThanAndStatusNot(professionalId, end, start,
-            AppointmentItemStatus.CANCELED);
+    private boolean hasAppointmentConflict(UUID professionalId, LocalDateTime start, LocalDateTime end, UUID ignoredAppointmentId) {
+        if (ignoredAppointmentId == null) {
+            return appointmentItemRepository.existsByProfessionalIdAndStartDateTimeLessThanAndEndDateTimeGreaterThanAndStatusNot(professionalId, end, start,
+                AppointmentItemStatus.CANCELED);
+        }
+        return appointmentItemRepository.existsByProfessionalIdAndStartDateTimeLessThanAndEndDateTimeGreaterThanAndStatusNotAndAppointmentIdNot(professionalId, end, start,
+            AppointmentItemStatus.CANCELED, ignoredAppointmentId);
     }
 
+    @Transactional
+    public Appointment rescheduleAppointment(UUID id, LocalDate newDate, LocalTime newTime, String reason) {
+        if (newDate == null || newTime == null) {
+            throw new IllegalArgumentException("A nova data e o novo horário são obrigatórios");
+        }
+
+        Appointment appointment = repository.findById(id)
+            .orElseThrow(() -> new RecursoNaoEncontradoException("Agendamento não encontrado"));
+
+        AppointmentStatus statusAnterior = appointment.getStatus();
+        if (statusAnterior == AppointmentStatus.DENIED || statusAnterior == AppointmentStatus.CONCLUDED) {
+            throw new IllegalArgumentException("Não é possível reagendar um agendamento finalizado");
+        }
+
+        List<AppointmentItem> itens = appointmentItemRepository.findByAppointmentId(id);
+        List<AppointmentItem> ativos = itens.stream()
+            .filter(item -> item.getStatus() != AppointmentItemStatus.CANCELED)
+            .toList();
+        if (ativos.isEmpty()) {
+            throw new IllegalStateException("O agendamento não possui serviços associados");
+        }
+
+        LocalDateTime inicioAnterior = AppointmentSchedule.sortedItems(ativos).get(0).getStartDateTime();
+        if (!inicioAnterior.isAfter(LocalDateTime.now(clock))) {
+            throw new IllegalArgumentException("Só é possível reagendar agendamentos futuros");
+        }
+
+        LocalDateTime novoInicio = LocalDateTime.of(newDate, newTime);
+        if (novoInicio.equals(inicioAnterior)) {
+            throw new IllegalArgumentException("O novo horário é igual ao atual");
+        }
+
+        Duration deslocamento = Duration.between(inicioAnterior, novoInicio);
+        List<AppointmentItem> validados = new ArrayList<>();
+        for (AppointmentItem item : AppointmentSchedule.sortedItems(ativos)) {
+            item.setStartDateTime(item.getStartDateTime().plus(deslocamento));
+            item.setEndDateTime(item.getEndDateTime().plus(deslocamento));
+            validarDisponibilidadeItem(item, validados, id);
+            validados.add(item);
+        }
+
+        for (AppointmentItem item : ativos) {
+            item.setStatus(AppointmentItemStatus.SCHEDULED);
+        }
+        appointmentItemRepository.saveAll(ativos);
+
+        appointment.setStatus(AppointmentStatus.RESCHEDULED);
+        appointment.setReminderSentAt(null);
+        appointment.setItems(itens);
+        Appointment atualizado = repository.save(appointment);
+
+        appointmentHistoryService.registrarReagendamento(atualizado, statusAnterior,
+            inicioAnterior.toLocalDate(), inicioAnterior.toLocalTime(), newDate, newTime, reason);
+
+        TransactionSynchronizationManager.registerSynchronization(
+            new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    try {
+                        appointmentNotificationService.sendRescheduled(atualizado, inicioAnterior, reason);
+                    } catch (Exception ex) {
+                        log.error("Falha ao avisar o reagendamento do agendamento {}", atualizado.getId(), ex);
+                    }
+                }
+            }
+        );
+
+        return atualizado;
+    }
 
     @Transactional
     public Appointment updateAppointment(UUID id, AppointmentStatus novoStatus) {

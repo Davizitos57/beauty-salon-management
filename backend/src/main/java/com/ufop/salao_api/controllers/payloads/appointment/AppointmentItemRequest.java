@@ -12,7 +12,6 @@ public record AppointmentItemRequest(
     @NotNull
     UUID serviceId,
 
-    @NotNull
     UUID professionalId,
 
     @NotNull
