@@ -8,7 +8,10 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.TreeSet;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -71,6 +74,8 @@ public class AppointmentService {
 
     @Autowired
     private Clock clock;
+
+    public static final int MAX_SERVICES_PER_APPOINTMENT = 5;
 
     private static final Logger log = LoggerFactory.getLogger(AppointmentService.class);
 
@@ -253,15 +258,23 @@ public class AppointmentService {
         return item;
     }
 
+    /**
+     * Primeiro profissional (por nome) habilitado para o serviço, ativo e livre em {@code [inicio, fim)}.
+     */
     private Professional escolherProfissional(SalonService service, LocalDateTime inicio, LocalDateTime fim,
                                               List<AppointmentItem> itensPreparados) {
+        return primeiroProfissionalLivre(service, inicio, fim, itensPreparados, null)
+            .orElseThrow(() -> new IllegalArgumentException("Nenhum profissional disponível no horário solicitado"));
+    }
+
+    private Optional<Professional> primeiroProfissionalLivre(SalonService service, LocalDateTime inicio, LocalDateTime fim,
+                                                             List<AppointmentItem> itensPreparados, UUID ignoredAppointmentId) {
         return professionalServiceRepository.findByServiceId(service.getId()).stream()
             .map(ProfessionalService::getProfessional)
             .filter(professional -> professional != null && professional.isActive())
             .sorted(Comparator.comparing(Professional::getName, String.CASE_INSENSITIVE_ORDER))
-            .filter(professional -> profissionalLivre(professional.getId(), inicio, fim, itensPreparados, null))
-            .findFirst()
-            .orElseThrow(() -> new IllegalArgumentException("Nenhum profissional disponível no horário solicitado"));
+            .filter(professional -> profissionalLivre(professional.getId(), inicio, fim, itensPreparados, ignoredAppointmentId))
+            .findFirst();
     }
 
     private boolean profissionalLivre(UUID professionalId, LocalDateTime inicio, LocalDateTime fim,
@@ -285,29 +298,40 @@ public class AppointmentService {
     }
 
     private void validarDisponibilidadeItem(AppointmentItem item, List<AppointmentItem> itensPreparados, UUID ignoredAppointmentId) {
-        LocalDateTime inicio = item.getStartDateTime();
-        LocalDateTime fim = item.getEndDateTime();
-        UUID professionalId = item.getProfessional().getId();
+        motivoIndisponivel(item.getProfessional().getId(), item.getStartDateTime(), item.getEndDateTime(),
+            itensPreparados, ignoredAppointmentId)
+            .ifPresent(motivo -> {
+                throw new IllegalArgumentException(motivo);
+            });
+    }
 
+    /**
+     * Regra única de disponibilidade de um item: vazio quando cabe, senão o motivo da recusa.
+     * Usada ao criar, ao remarcar e ao calcular os horários oferecidos.
+     */
+    private Optional<String> motivoIndisponivel(UUID professionalId, LocalDateTime inicio, LocalDateTime fim,
+                                                List<AppointmentItem> itensPreparados, UUID ignoredAppointmentId) {
         if (!inicio.isAfter(LocalDateTime.now(clock))) {
-            throw new IllegalArgumentException( "O agendamento deve ser realizado para uma data futura");
+            return Optional.of("O agendamento deve ser realizado para uma data futura");
         }
 
         if (!fim.isAfter(inicio) || !inicio.toLocalDate().equals(fim.toLocalDate())) {
-            throw new IllegalArgumentException("Intervalo de atendimento inválido");
+            return Optional.of("Intervalo de atendimento inválido");
         }
 
         if (!dentroDoExpediente(professionalId, inicio, fim)) {
-            throw new IllegalArgumentException("Profissional indisponível no horário solicitado");
+            return Optional.of("Profissional indisponível no horário solicitado");
         }
 
         if (hasAppointmentConflict(professionalId, inicio, fim, ignoredAppointmentId)) {
-            throw new IllegalArgumentException("Já existe um agendamento neste horário");
+            return Optional.of("Já existe um agendamento neste horário");
         }
 
         if (sobrepoeItemDaReserva(professionalId, inicio, fim, itensPreparados)) {
-            throw new IllegalArgumentException("Existem serviços conflitantes na mesma reserva");
+            return Optional.of("Existem serviços conflitantes na mesma reserva");
         }
+
+        return Optional.empty();
     }
 
     private List<AppointmentItem> prepararItens(Appointment appointment,List<AppointmentItemRequest> requests) {
@@ -335,12 +359,13 @@ public class AppointmentService {
             AppointmentItemStatus.CANCELED, ignoredAppointmentId);
     }
 
-    @Transactional
-    public Appointment rescheduleAppointment(UUID id, LocalDate newDate, LocalTime newTime, String reason) {
-        if (newDate == null || newTime == null) {
-            throw new IllegalArgumentException("A nova data e o novo horário são obrigatórios");
-        }
+    /** Agendamento que ainda pode ser remarcado, com os serviços que seriam deslocados. */
+    private record ReagendamentoPossivel(Appointment appointment, List<AppointmentItem> todos,
+                                         List<AppointmentItem> ativos, LocalDateTime inicioAnterior) {
+    }
 
+    /** Validações comuns ao reagendar e ao listar os horários possíveis para reagendar. */
+    private ReagendamentoPossivel carregarReagendamento(UUID id) {
         Appointment appointment = repository.findById(id)
             .orElseThrow(() -> new RecursoNaoEncontradoException("Agendamento não encontrado"));
 
@@ -361,6 +386,162 @@ public class AppointmentService {
         if (!inicioAnterior.isAfter(LocalDateTime.now(clock))) {
             throw new IllegalArgumentException("Só é possível reagendar agendamentos futuros");
         }
+
+        return new ReagendamentoPossivel(appointment, itens, ativos, inicioAnterior);
+    }
+
+    /**
+     * Horários de início em que o agendamento inteiro pode ser remarcado para {@code date}: os
+     * serviços não cancelados são deslocados juntos (mesma distância entre eles, mesmos profissionais),
+     * como em {@link #rescheduleAppointment}. O próprio agendamento não conta como conflito e o
+     * horário atual não é oferecido.
+     */
+    @Transactional(readOnly = true)
+    public AvailabilityResponse getRescheduleAvailability(UUID appointmentId, LocalDate date) {
+        ReagendamentoPossivel base = carregarReagendamento(appointmentId);
+        List<AppointmentItem> ordenados = AppointmentSchedule.sortedItems(base.ativos());
+        AppointmentItem primeiro = ordenados.get(0);
+        LocalDateTime fimDoBloco = ordenados.stream().map(AppointmentItem::getEndDateTime)
+            .max(Comparator.naturalOrder()).orElseThrow();
+        int duracaoTotal = (int) Duration.between(primeiro.getStartDateTime(), fimDoBloco).toMinutes();
+
+        List<LocalTime> disponiveis = new ArrayList<>();
+        for (LocalDateTime candidato : candidatosDe(List.of(primeiro.getProfessional().getId()), date, duracaoTotal)) {
+            if (candidato.equals(base.inicioAnterior()) || !blocoCabe(ordenados, candidato, appointmentId)) {
+                continue;
+            }
+            disponiveis.add(candidato.toLocalTime());
+        }
+
+        List<UUID> servicos = ordenados.stream().map(item -> item.getService().getId()).toList();
+        return new AvailabilityResponse(date, servicos.get(0), duracaoTotal, disponiveis, servicos);
+    }
+
+    /** O bloco deslocado para {@code novoInicio} cabe para todos os serviços? Não altera as entidades. */
+    private boolean blocoCabe(List<AppointmentItem> ordenados, LocalDateTime novoInicio, UUID ignoredAppointmentId) {
+        Duration deslocamento = Duration.between(ordenados.get(0).getStartDateTime(), novoInicio);
+        List<AppointmentItem> validados = new ArrayList<>();
+        for (AppointmentItem item : ordenados) {
+            AppointmentItem copia = new AppointmentItem();
+            copia.setProfessional(item.getProfessional());
+            copia.setStartDateTime(item.getStartDateTime().plus(deslocamento));
+            copia.setEndDateTime(item.getEndDateTime().plus(deslocamento));
+            if (motivoIndisponivel(copia.getProfessional().getId(), copia.getStartDateTime(), copia.getEndDateTime(),
+                validados, ignoredAppointmentId).isPresent()) {
+                return false;
+            }
+            validados.add(copia);
+        }
+        return true;
+    }
+
+    /**
+     * Inícios candidatos no dia: a partir do começo de cada expediente ativo dos profissionais,
+     * em passos de {@code passoMinutos}. Quem decide se cabe é a regra de disponibilidade.
+     */
+    private List<LocalDateTime> candidatosDe(List<UUID> professionalIds, LocalDate date, int passoMinutos) {
+        TreeSet<LocalDateTime> candidatos = new TreeSet<>();
+        for (UUID professionalId : professionalIds) {
+            for (Schedule schedule : scheduleRepository.findByProfessionalIdAndDayOfWeek(professionalId, date.getDayOfWeek())) {
+                if (!schedule.isActive() || schedule.isBlocked() || schedule.getStartTime() == null || schedule.getEndTime() == null) {
+                    continue;
+                }
+                LocalDateTime atual = date.atTime(schedule.getStartTime());
+                LocalDateTime limite = date.atTime(schedule.getEndTime());
+                while (atual.isBefore(limite)) {
+                    candidatos.add(atual);
+                    atual = atual.plusMinutes(passoMinutos);
+                }
+            }
+        }
+        return List.copyOf(candidatos);
+    }
+
+    /**
+     * Horários de início livres para fazer os serviços em sequência (o 2º começa quando o 1º termina,
+     * e assim por diante). Cada serviço usa o primeiro profissional livre, como em {@link #createAppointment},
+     * então todo horário devolvido pode ser agendado com o início encadeado.
+     */
+    @Transactional(readOnly = true)
+    public AvailabilityResponse getAvailableTimes(List<UUID> serviceIds, LocalDate date) {
+        if (serviceIds == null || serviceIds.isEmpty()) {
+            throw new IllegalArgumentException("Informe pelo menos um serviço");
+        }
+        if (serviceIds.size() > MAX_SERVICES_PER_APPOINTMENT) {
+            throw new IllegalArgumentException("Selecione no máximo " + MAX_SERVICES_PER_APPOINTMENT + " serviços");
+        }
+        if (new LinkedHashSet<>(serviceIds).size() != serviceIds.size()) {
+            throw new IllegalArgumentException("Serviço repetido na mesma reserva");
+        }
+
+        List<SalonService> servicos = new ArrayList<>();
+        for (UUID serviceId : serviceIds) {
+            SalonService servico = serviceRepository.findById(serviceId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Serviço não encontrado"));
+            if (!servico.isActive()) {
+                throw new IllegalArgumentException("Serviço ou profissional inativo");
+            }
+            if (servico.getDuration() == null || servico.getDuration() <= 0) {
+                throw new IllegalArgumentException("Preço ou duração do serviço inválidos");
+            }
+            servicos.add(servico);
+        }
+
+        if (servicos.size() == 1) {
+            return getAvailableTimes(serviceIds.get(0), date, null);
+        }
+
+        int duracaoTotal = servicos.stream().mapToInt(SalonService::getDuration).sum();
+        List<UUID> primeirosProfissionais = professionalServiceRepository.findByServiceId(serviceIds.get(0)).stream()
+            .map(ProfessionalService::getProfessional)
+            .filter(professional -> professional != null && professional.isActive())
+            .map(Professional::getId)
+            .toList();
+
+        LocalDateTime agora = LocalDateTime.now(clock);
+        List<LocalTime> disponiveis = new ArrayList<>();
+        for (LocalDateTime candidato : candidatosDe(primeirosProfissionais, date, duracaoTotal)) {
+            if (candidato.isAfter(agora) && sequenciaCabe(servicos, candidato)) {
+                disponiveis.add(candidato.toLocalTime());
+            }
+        }
+        return new AvailabilityResponse(date, serviceIds.get(0), duracaoTotal, disponiveis, List.copyOf(serviceIds));
+    }
+
+    private boolean sequenciaCabe(List<SalonService> servicos, LocalDateTime inicio) {
+        List<AppointmentItem> alocados = new ArrayList<>();
+        LocalDateTime cursor = inicio;
+        for (SalonService servico : servicos) {
+            LocalDateTime fim = cursor.plusMinutes(servico.getDuration());
+            if (!fim.toLocalDate().equals(inicio.toLocalDate())) {
+                return false;
+            }
+            Optional<Professional> profissional = primeiroProfissionalLivre(servico, cursor, fim, alocados, null);
+            if (profissional.isEmpty()) {
+                return false;
+            }
+            AppointmentItem item = new AppointmentItem();
+            item.setProfessional(profissional.get());
+            item.setStartDateTime(cursor);
+            item.setEndDateTime(fim);
+            alocados.add(item);
+            cursor = fim;
+        }
+        return true;
+    }
+
+    @Transactional
+    public Appointment rescheduleAppointment(UUID id, LocalDate newDate, LocalTime newTime, String reason) {
+        if (newDate == null || newTime == null) {
+            throw new IllegalArgumentException("A nova data e o novo horário são obrigatórios");
+        }
+
+        ReagendamentoPossivel base = carregarReagendamento(id);
+        Appointment appointment = base.appointment();
+        AppointmentStatus statusAnterior = appointment.getStatus();
+        List<AppointmentItem> itens = base.todos();
+        List<AppointmentItem> ativos = base.ativos();
+        LocalDateTime inicioAnterior = base.inicioAnterior();
 
         LocalDateTime novoInicio = LocalDateTime.of(newDate, newTime);
         if (novoInicio.equals(inicioAnterior)) {

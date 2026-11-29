@@ -20,6 +20,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -44,11 +45,44 @@ public class AppointmentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(AppointmentResponse.from(appointment));
     }
 
+    /**
+     * Horários de início livres. Aceita {@code serviceIds} (repetido ou separado por vírgula) para
+     * serviços feitos em sequência; {@code serviceId} segue valendo para um serviço só.
+     * {@code professionalId} só vale com um serviço.
+     */
     @GetMapping("/availability")
-    public ResponseEntity<AvailabilityResponse> verHorariosLivres(@RequestParam UUID serviceId, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+    public ResponseEntity<AvailabilityResponse> verHorariosLivres(
+            @RequestParam(required = false) UUID serviceId,
+            @RequestParam(required = false) List<UUID> serviceIds,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) UUID professionalId) {
-        AvailabilityResponse response = appointmentService.getAvailableTimes(serviceId, date, professionalId);
-        return ResponseEntity.ok(response);
+        List<UUID> ids = new ArrayList<>();
+        if (serviceIds != null) {
+            ids.addAll(serviceIds);
+        }
+        if (serviceId != null && !ids.contains(serviceId)) {
+            ids.add(0, serviceId);
+        }
+        if (ids.isEmpty()) {
+            throw new IllegalArgumentException("Informe pelo menos um serviço");
+        }
+
+        if (ids.size() == 1) {
+            return ResponseEntity.ok(appointmentService.getAvailableTimes(ids.get(0), date, professionalId));
+        }
+        if (professionalId != null) {
+            throw new IllegalArgumentException("O profissional só pode ser informado para um único serviço");
+        }
+        return ResponseEntity.ok(appointmentService.getAvailableTimes(ids, date));
+    }
+
+    /**
+     * Horários de início em que o agendamento inteiro pode ser remarcado no dia.
+     */
+    @GetMapping("/{id}/reschedule-availability")
+    public ResponseEntity<AvailabilityResponse> verHorariosParaReagendar(@PathVariable UUID id,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ResponseEntity.ok(appointmentService.getRescheduleAvailability(id, date));
     }
 
     @GetMapping("/agenda")
