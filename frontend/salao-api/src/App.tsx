@@ -111,7 +111,6 @@ export default function App() {
       >
         {view === "admin-dashboard" && (
           <Dashboard
-            appointments={appointments}
             navigate={(v) => navigate(v)}
             onSelectAppointment={(id) => {
               setSelectedAppointmentId(id);

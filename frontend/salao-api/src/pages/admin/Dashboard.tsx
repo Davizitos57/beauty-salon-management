@@ -1,44 +1,58 @@
 import type { AdminView } from '../../types'
 import { StatusBadge, Avatar } from '../../components/ui'
-import { Appointment } from '@/interfaces/Appointment'
+import { useDashboard } from '@/hooks/useDashboard'
+import { toFrontStatus } from '@/utils/appointmentStatus'
 
 interface DashboardProps {
-  appointments: Appointment[]
   navigate: (view: AdminView) => void
   onSelectAppointment: (id: string) => void
 }
 
-export default function Dashboard({ appointments, navigate, onSelectAppointment }: DashboardProps) {
-  const today = new Date().toISOString().split('T')[0]
+function formatDuration(minutes: number | null): string {
+  if (minutes == null) return ''
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return rest === 0 ? `${hours}h` : `${hours}h${String(rest).padStart(2, '0')}`
+}
 
-  const todayAppointments = appointments
-    .filter((a) => a.date === today && a.status !== 'cancelado')
-    .sort((a, b) => a.time.localeCompare(b.time))
+const formatCurrency = (value: number) =>
+  value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
-  const now = new Date()
-  const startOfWeek = new Date(now)
-  const dow = now.getDay()
-  startOfWeek.setDate(now.getDate() - (dow === 0 ? 6 : dow - 1))
-  startOfWeek.setHours(0, 0, 0, 0)
-  const endOfWeek = new Date(startOfWeek)
-  endOfWeek.setDate(startOfWeek.getDate() + 6)
-
-  const weekAppointments = appointments.filter((a) => {
-    const d = new Date(a.date + 'T00:00:00')
-    return d >= startOfWeek && d <= endOfWeek && a.status !== 'cancelado'
+function formatReferenceDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('pt-BR', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
   })
+}
 
-  const pendingCount = appointments.filter((a) => a.status === 'agendado').length
-  const weekRevenue = weekAppointments
-    .filter((a) => a.status === 'concluido' || a.status === 'confirmado')
-    .reduce((sum, a) => sum + a.service.price, 0)
+export default function Dashboard({ navigate, onSelectAppointment }: DashboardProps) {
+  const { data, isLoading, isError, refetch } = useDashboard()
 
-  const statusCounts = (
-    ['agendado', 'confirmado', 'concluido', 'cancelado', 'reagendado'] as const
-  ).map((status) => ({
-    status,
-    count: appointments.filter((a) => a.status === status).length,
-  }))
+  if (isError) {
+    return (
+      <div className="p-4 md:p-6 max-w-5xl mx-auto">
+        <div className="bg-card border border-border rounded-xl p-10 text-center">
+          <div className="text-foreground font-medium mb-3">
+            Não foi possível carregar o dashboard
+          </div>
+          <button
+            onClick={() => void refetch()}
+            className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  const placeholder = isLoading || !data
+  const todayAgenda = data?.todayAgenda ?? []
+  const statusSummary = data?.statusSummary ?? []
 
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto">
@@ -50,12 +64,7 @@ export default function Dashboard({ appointments, navigate, onSelectAppointment 
           Dashboard
         </h1>
         <p className="text-muted-foreground text-sm mt-0.5 capitalize">
-          {new Date().toLocaleDateString('pt-BR', {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-          })}
+          {data ? formatReferenceDate(data.referenceDate) : '\u00a0'}
         </p>
       </div>
 
@@ -64,25 +73,25 @@ export default function Dashboard({ appointments, navigate, onSelectAppointment 
         {[
           {
             label: 'Hoje',
-            value: todayAppointments.length,
+            value: placeholder ? '—' : data.todayCount,
             sub: 'atendimentos',
             color: 'text-info',
           },
           {
             label: 'Esta semana',
-            value: weekAppointments.length,
+            value: placeholder ? '—' : data.weekCount,
             sub: 'atendimentos',
             color: 'text-primary',
           },
           {
             label: 'Pendentes',
-            value: pendingCount,
+            value: placeholder ? '—' : data.pendingCount,
             sub: 'aguardando confirmação',
             color: 'text-warning-foreground',
           },
           {
             label: 'Receita semanal',
-            value: `R$ ${weekRevenue.toFixed(0)}`,
+            value: placeholder ? '—' : formatCurrency(data.weekRevenue),
             sub: 'confirmados + concluídos',
             color: 'text-success',
           },
@@ -109,14 +118,18 @@ export default function Dashboard({ appointments, navigate, onSelectAppointment 
           </div>
 
           <div className="space-y-2">
-            {todayAppointments.length === 0 ? (
+            {placeholder ? (
+              <div className="bg-card border border-border rounded-xl p-10 text-center text-muted-foreground text-sm">
+                Carregando...
+              </div>
+            ) : todayAgenda.length === 0 ? (
               <div className="bg-card border border-border rounded-xl p-10 text-center">
                 <div className="text-muted-foreground text-sm">
                   Nenhum atendimento agendado para hoje.
                 </div>
               </div>
             ) : (
-              todayAppointments.map((appt) => (
+              todayAgenda.map((appt) => (
                 <button
                   key={appt.id}
                   onClick={() => onSelectAppointment(appt.id)}
@@ -124,22 +137,20 @@ export default function Dashboard({ appointments, navigate, onSelectAppointment 
                 >
                   <div className="flex items-center gap-3">
                     <div className="text-center min-w-[52px] shrink-0">
-                      <div className="text-base font-bold text-foreground">{appt.time}</div>
+                      <div className="text-base font-bold text-foreground">{appt.startTime.slice(0, 5)}</div>
                       <div className="text-xs text-muted-foreground">
-                        {appt.service.duration < 60
-                          ? `${appt.service.duration}m`
-                          : `${Math.floor(appt.service.duration / 60)}h`}
+                        {formatDuration(appt.durationMinutes)}
                       </div>
                     </div>
                     <div className="w-px h-10 bg-border shrink-0" />
-                    <Avatar name={appt.client.name} size="sm" />
+                    <Avatar name={appt.clientName ?? '?'} size="sm" />
                     <div className="flex-1 min-w-0">
                       <div className="font-medium text-sm text-foreground truncate">
-                        {appt.client.name}
+                        {appt.clientName}
                       </div>
-                      <div className="text-xs text-muted-foreground truncate">{appt.service.name}</div>
+                      <div className="text-xs text-muted-foreground truncate">{appt.serviceName}</div>
                     </div>
-                    <StatusBadge status={appt.status} />
+                    <StatusBadge status={toFrontStatus(appt.status)} />
                   </div>
                 </button>
               ))
@@ -153,9 +164,9 @@ export default function Dashboard({ appointments, navigate, onSelectAppointment 
           <div>
             <h2 className="font-semibold text-foreground mb-3">Resumo por Status</h2>
             <div className="bg-card border border-border rounded-xl p-5 space-y-3">
-              {statusCounts.map(({ status, count }) => (
+              {statusSummary.map(({ status, count }) => (
                 <div key={status} className="flex items-center justify-between">
-                  <StatusBadge status={status} />
+                  <StatusBadge status={toFrontStatus(status)} />
                   <span className="font-semibold text-foreground">{count}</span>
                 </div>
               ))}
@@ -172,7 +183,7 @@ export default function Dashboard({ appointments, navigate, onSelectAppointment 
                 Dúvidas Pendentes
               </div>
               <div className="text-xs text-muted-foreground mt-0.5">
-                Ver mensagens das clientes
+                {placeholder ? 'Ver mensagens das clientes' : `${data.pendingQuestions} aguardando resposta`}
               </div>
             </button>
             <button
@@ -182,7 +193,13 @@ export default function Dashboard({ appointments, navigate, onSelectAppointment 
               <div className="font-medium text-sm text-foreground group-hover:text-primary transition-colors">
                 Avaliações Recentes
               </div>
-              <div className="text-xs text-muted-foreground mt-0.5">4.9 ★ · 128 avaliações</div>
+              <div className="text-xs text-muted-foreground mt-0.5">
+                {placeholder
+                  ? 'Ver avaliações'
+                  : data.reviews.average == null
+                    ? 'Nenhuma avaliação ainda'
+                    : `${data.reviews.average} ★ · ${data.reviews.total} avaliações`}
+              </div>
             </button>
           </div>
         </div>
