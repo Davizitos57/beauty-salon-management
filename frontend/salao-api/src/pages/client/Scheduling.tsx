@@ -1,16 +1,16 @@
 import { useAppointmentMutate } from '@/hooks/useAppointmentMutate'
 import { useAvailability } from '@/hooks/useAvailability'
-import { Appointment, AppointmentRequest } from '@/interfaces/Appointment'
+import type { AppointmentCreated, AppointmentCreateRequest } from '@/interfaces/Appointment'
 import { Service } from '@/interfaces/Service'
 import { useEffect, useState } from 'react'
 import { Button, Card, Input, StatusBadge, Textarea } from '../../components/ui'
-import { TIME_SLOTS, UNAVAILABLE_SLOTS } from '../../data'
+import { getApiErrorMessage } from '@/utils/apiError'
+import { formatPhone, onlyDigits } from '@/utils/phone'
 
 interface BookingProps {
   services: Service[] | undefined
   initialService: Service | null
-  appointments: Appointment[]
-  onComplete: (appointment: Appointment) => void
+  onComplete: (appointment: AppointmentCreated) => void
   onBack: () => void
   onHome: () => void
 }
@@ -51,7 +51,6 @@ function toDateStr(y: number, m: number, d: number) {
 export default function Scheduling({
   services,
   initialService,
-  appointments,
   onComplete,
   onBack,
   onHome,
@@ -67,12 +66,16 @@ export default function Scheduling({
   const [formData, setFormData] = useState({ name: '', phone: '', email: '', notes: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
-  const [confirmedAppointment, setConfirmedAppointment] = useState<Appointment | null>(null)
+  const [confirmedAppointment, setConfirmedAppointment] = useState<AppointmentCreated | null>(null)
+  const [submitError, setSubmitError] = useState('')
 
   const { mutateAsync } = useAppointmentMutate()
 
   const {
     data: availability,
+    isLoading: isLoadingAvailability,
+    isError: isAvailabilityError,
+    refetch: refetchAvailability,
   } = useAvailability(
     selectedService?.id!,
     selectedDate
@@ -93,10 +96,7 @@ export default function Scheduling({
   const isDateDisabled = (y: number, m: number, d: number) => {
     const date = new Date(y, m, d)
     if (date < today) return true
-    if (date.getDay() === 0) return true
-    const dateStr = toDateStr(y, m, d)
-    const slots = UNAVAILABLE_SLOTS[dateStr] || []
-    return slots.length === TIME_SLOTS.length
+    return date.getDay() === 0
   }
 
   const validateForm = () => {
@@ -111,37 +111,40 @@ export default function Scheduling({
   }
 
   const handlePhoneChange = (value: string) => {
-    const digits = value.replace(/\D/g, '').slice(0, 11)
-    let formatted = digits
-    if (digits.length >= 2) formatted = `(${digits.slice(0, 2)}) ${digits.slice(2)}`
-    if (digits.length >= 7)
-      formatted = `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`
-    setFormData((p) => ({ ...p, phone: formatted }))
+    setFormData((p) => ({ ...p, phone: formatPhone(value) }))
     if (errors.phone) setErrors((p) => ({ ...p, phone: '' }))
   }
 
   const handleSubmit = async () => {
-    if (!validateForm()) return
+    if (!validateForm() || !selectedService) return
     setSubmitting(true)
-    await new Promise((r) => setTimeout(r, 1200))
+    setSubmitError('')
 
-    const appointment: AppointmentRequest = {
+    const appointment: AppointmentCreateRequest = {
       client: {
-        name: formData.name,
-        cellphoneNumber: formData.phone,
-        email: formData.email,
+        name: formData.name.trim(),
+        cellphoneNumber: onlyDigits(formData.phone),
+        email: formData.email.trim(),
       },
-      serviceId: selectedService?.id!,
-      date: selectedDate,
-      startTime: selectedTime,
-      observations: formData.notes || "",
+      observations: formData.notes || undefined,
+      // sem professionalId: o backend escolhe o primeiro profissional livre
+      items: [{ serviceId: selectedService.id, date: selectedDate, startTime: selectedTime }],
     }
 
-    const createdAppointment = await mutateAsync(appointment);
-    setConfirmedAppointment(createdAppointment)
-  
-    setStep("success");
-    setSubmitting(false)
+    try {
+      const createdAppointment = await mutateAsync(appointment)
+      setConfirmedAppointment(createdAppointment)
+      setStep('success')
+      onComplete(createdAppointment)
+    } catch (error) {
+      // o horário pode ter sido tomado por outra cliente: volta para a escolha de horário
+      setSubmitError(getApiErrorMessage(error, 'Não foi possível concluir o agendamento. Tente novamente.'))
+      setSelectedTime('')
+      setStep('datetime')
+      void refetchAvailability()
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const resetForm = () => {
@@ -152,6 +155,7 @@ export default function Scheduling({
     setFormData({ name: '', phone: '', email: '', notes: '' })
     setErrors({})
     setConfirmedAppointment(null)
+    setSubmitError('')
   }
 
   const goBack = () => {
@@ -485,26 +489,49 @@ export default function Scheduling({
               <p className="text-xs text-muted-foreground mb-4 capitalize">
                 {fmtDateDisplay(selectedDate)}
               </p>
-              <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                {availability?.availableTimes.map((time) => (
-                  <button
-                    key={time}
-                    onClick={() => setSelectedTime(time)}
-                    className={`py-2.5 rounded-lg text-sm font-medium transition-all ${
-                      selectedTime === time
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-card border border-border hover:border-primary text-foreground"
-                    }`}
-                  >
-                    {time.substring(0, 5)}
-                  </button>
-                ))}
-              </div>
-              {!availability && (
-                <div className="mt-4 p-4 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive text-center">
-                  Todos os horários estão ocupados neste dia. Por favor, escolha
-                  outra data.
+              {submitError && (
+                <div
+                  role="alert"
+                  className="mb-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive"
+                >
+                  {submitError}
                 </div>
+              )}
+              {isLoadingAvailability ? (
+                <div className="text-sm text-muted-foreground">Carregando horários...</div>
+              ) : isAvailabilityError ? (
+                <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive text-center">
+                  Não foi possível carregar os horários.{' '}
+                  <button className="underline" onClick={() => void refetchAvailability()}>
+                    Tentar novamente
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                    {availability?.availableTimes.map((time) => (
+                      <button
+                        key={time}
+                        onClick={() => {
+                          setSelectedTime(time)
+                          setSubmitError('')
+                        }}
+                        className={`py-2.5 rounded-lg text-sm font-medium transition-all ${
+                          selectedTime === time
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-card border border-border hover:border-primary text-foreground"
+                        }`}
+                      >
+                        {time.substring(0, 5)}
+                      </button>
+                    ))}
+                  </div>
+                  {availability && availability.availableTimes.length === 0 && (
+                    <div className="mt-4 p-4 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive text-center">
+                      Não há horários livres neste dia. Por favor, escolha outra data.
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}
@@ -652,20 +679,33 @@ export default function Scheduling({
             </div>
             <div className="space-y-3 text-sm">
               {[
+                { label: "Reserva", value: confirmedAppointment.reservationCode },
                 { label: "Cliente", value: confirmedAppointment.client.name },
-                { label: "Serviço", value: confirmedAppointment.service.name },
+                {
+                  label: "Serviço",
+                  value: confirmedAppointment.items.map((i) => i.serviceName).join(", "),
+                },
+                {
+                  label: "Profissional",
+                  value: [...new Set(confirmedAppointment.items.map((i) => i.professionalName))].join(", "),
+                },
                 {
                   label: "Data",
-                  value: fmtDateDisplay(confirmedAppointment.date),
+                  value: fmtDateDisplay(confirmedAppointment.items[0].startDateTime.slice(0, 10)),
                 },
-                { label: "Horário", value: confirmedAppointment.time },
+                {
+                  label: "Horário",
+                  value: confirmedAppointment.items[0].startDateTime.slice(11, 16),
+                },
                 {
                   label: "Duração estimada",
-                  value: fmtDuration(confirmedAppointment.service.duration),
+                  value: fmtDuration(
+                    confirmedAppointment.items.reduce((sum, i) => sum + i.plannedDuration, 0),
+                  ),
                 },
                 {
                   label: "Valor",
-                  value: `R$ ${confirmedAppointment.service.price.toFixed(2).replace(".", ",")}`,
+                  value: `R$ ${confirmedAppointment.totalPrice.toFixed(2).replace(".", ",")}`,
                 },
               ].map(({ label, value }) => (
                 <div key={label} className="flex items-center justify-between">

@@ -1,5 +1,5 @@
 export interface AvailabilityResponse {
-    date: Date,
+    date: string,
     serviceId: string,
     durationMinutes: number,
     availableTimes: string[]

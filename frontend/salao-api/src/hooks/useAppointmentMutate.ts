@@ -1,12 +1,9 @@
-import { Appointment, AppointmentRequest } from "@/interfaces/Appointment";
+import type { AppointmentCreated, AppointmentCreateRequest } from "@/interfaces/Appointment";
 import api from "@/services/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-const postData = async (data: AppointmentRequest) => {
-  const response = await api.post<Appointment>(
-    "/appointments",
-    data,
-  );
+const postData = async (data: AppointmentCreateRequest) => {
+  const response = await api.post<AppointmentCreated>("/appointments", data);
 
   return response.data;
 };
@@ -18,12 +15,10 @@ export function useAppointmentMutate() {
     mutationFn: postData,
 
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["appointments-data"],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["dashboard-data"],
-      });
+      void queryClient.invalidateQueries({ queryKey: ["agenda"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard-data"] });
+      // o horário usado deixa de estar livre
+      void queryClient.invalidateQueries({ queryKey: ["availability-data"] });
     },
   });
 

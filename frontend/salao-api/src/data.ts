@@ -328,32 +328,6 @@ export const REVIEWS: Review[] = [
   },
 ]
 
-export const TIME_SLOTS = [
-  '09:00',
-  '09:30',
-  '10:00',
-  '10:30',
-  '11:00',
-  '11:30',
-  '13:00',
-  '13:30',
-  '14:00',
-  '14:30',
-  '15:00',
-  '15:30',
-  '16:00',
-  '16:30',
-  '17:00',
-  '17:30',
-]
-
-export const UNAVAILABLE_SLOTS: Record<string, string[]> = {
-  '2026-09-07': ['09:00', '10:00', '11:00', '14:00', '15:00'],
-  '2026-09-08': ['09:30', '10:30'],
-  '2026-09-09': ['10:00', '13:30'],
-  '2026-09-11': TIME_SLOTS,
-}
-
 export const BUSINESS_HOURS = [
   { day: 'Segunda-feira', open: true, start: '09:00', end: '19:00' },
   { day: 'Terça-feira', open: true, start: '09:00', end: '19:00' },
