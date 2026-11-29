@@ -52,5 +52,22 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
             @Param("from") LocalDateTime from
     );
 
+    @EntityGraph(attributePaths = {"items", "items.service", "items.professional", "client"})
+    @Query("""
+            select a from Appointment a
+            where a.reviewRequestSentAt is null
+              and a.status in (com.ufop.salao_api.entities.enums.AppointmentStatus.CONCLUDED,
+                               com.ufop.salao_api.entities.enums.AppointmentStatus.CONFIRMED)
+              and a.client.email is not null
+              and trim(a.client.email) <> ''
+              and not exists (select 1 from Review r where r.appointment = a)
+              and (select max(i.endDateTime) from AppointmentItem i where i.appointment = a) >= :startOfDay
+              and (select max(i.endDateTime) from AppointmentItem i where i.appointment = a) <= :now
+            """)
+    List<Appointment> findReviewRequestCandidates(
+            @Param("startOfDay") LocalDateTime startOfDay,
+            @Param("now") LocalDateTime now
+    );
+
     long countByStatus(AppointmentStatus status);
 }
