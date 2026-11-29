@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { Button, Card, Input, StatusBadge, Textarea } from '../../components/ui'
 import { getApiErrorMessage } from '@/utils/apiError'
 import { formatPhone, onlyDigits } from '@/utils/phone'
+import { MAX_SERVICES, buildSchedule, buildSequentialItems, summarizeSelection } from '@/utils/sequentialItems'
 
 interface BookingProps {
   services: Service[] | undefined
@@ -44,6 +45,10 @@ function fmtDateDisplay(dateStr: string) {
   return `${DAY_NAMES_LONG[date.getDay()]}, ${d} de ${MONTH_NAMES[m - 1]}`
 }
 
+function fmtPrice(value: number) {
+  return `R$ ${value.toFixed(2).replace('.', ',')}`
+}
+
 function toDateStr(y: number, m: number, d: number) {
   return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 }
@@ -56,7 +61,8 @@ export default function Scheduling({
   onHome,
 }: BookingProps) {
   const [step, setStep] = useState<Step>(initialService ? 'datetime' : 'service')
-  const [selectedService, setSelectedService] = useState<Service | null>(initialService)
+  // serviços na ordem escolhida; são feitos em sequência a partir de um único horário
+  const [selectedServices, setSelectedServices] = useState<Service[]>(initialService ? [initialService] : [])
   const [selectedDate, setSelectedDate] = useState('')
   const [selectedTime, setSelectedTime] = useState('')
   const [currentMonth, setCurrentMonth] = useState(() => {
@@ -77,16 +83,34 @@ export default function Scheduling({
     isError: isAvailabilityError,
     refetch: refetchAvailability,
   } = useAvailability(
-    selectedService?.id!,
+    selectedServices.map((s) => s.id),
     selectedDate
   )
 
   useEffect(() => {
     if (initialService) {
-      setSelectedService(initialService)
+      setSelectedServices([initialService])
       setStep('datetime')
     }
   }, [initialService])
+
+  const summary = summarizeSelection(selectedServices)
+  const schedule = selectedTime ? buildSchedule(selectedServices, selectedTime) : []
+
+  // mudou a lista: o horário escolhido deixa de valer (a duração total mudou)
+  const changeServices = (next: Service[]) => {
+    setSelectedServices(next)
+    setSelectedTime('')
+    setSubmitError('')
+  }
+
+  const toggleService = (service: Service) => {
+    if (selectedServices.some((s) => s.id === service.id)) {
+      changeServices(selectedServices.filter((s) => s.id !== service.id))
+    } else if (selectedServices.length < MAX_SERVICES) {
+      changeServices([...selectedServices, service])
+    }
+  }
 
   const today = new Date()
   today.setHours(0, 0, 0, 0)
@@ -116,7 +140,7 @@ export default function Scheduling({
   }
 
   const handleSubmit = async () => {
-    if (!validateForm() || !selectedService) return
+    if (!validateForm() || selectedServices.length === 0) return
     setSubmitting(true)
     setSubmitError('')
 
@@ -128,7 +152,8 @@ export default function Scheduling({
       },
       observations: formData.notes || undefined,
       // sem professionalId: o backend escolhe o primeiro profissional livre
-      items: [{ serviceId: selectedService.id, date: selectedDate, startTime: selectedTime }],
+      // cada serviço começa quando o anterior termina
+      items: buildSequentialItems(selectedServices, selectedDate, selectedTime),
     }
 
     try {
@@ -149,7 +174,7 @@ export default function Scheduling({
 
   const resetForm = () => {
     setStep('service')
-    setSelectedService(null)
+    setSelectedServices([])
     setSelectedDate('')
     setSelectedTime('')
     setFormData({ name: '', phone: '', email: '', notes: '' })
@@ -259,90 +284,164 @@ export default function Scheduling({
       {step === "service" && (
         <div className="space-y-3">
           <p className="text-muted-foreground mb-5">
-            Selecione o serviço que deseja agendar:
+            Selecione os serviços que deseja agendar. Você pode escolher mais de
+            um; eles serão feitos em sequência.
           </p>
-          {services?.map((service) => (
-            <button
-              key={service.id}
-              onClick={() => {
-                setSelectedService(service);
-                setStep("datetime");
-              }}
-              className="w-full text-left p-5 bg-card border border-border rounded-xl hover:border-primary hover:shadow-sm transition-all group"
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <span className="font-semibold text-foreground group-hover:text-primary transition-colors">
-                      {service.name}
-                    </span>
-                    {service.popular && (
-                      <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">
-                        Popular
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-sm text-muted-foreground line-clamp-1 mb-2">
-                    {service.description}
-                  </p>
-                  <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <svg
-                        className="size-3.5"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"
-                        />
+          {services?.map((service) => {
+            const selected = selectedServices.some((s) => s.id === service.id);
+            const limitReached = !selected && selectedServices.length >= MAX_SERVICES;
+            return (
+              <button
+                key={service.id}
+                type="button"
+                aria-pressed={selected}
+                disabled={limitReached}
+                onClick={() => toggleService(service)}
+                className={`w-full text-left p-5 bg-card border rounded-xl transition-all group disabled:opacity-50 ${
+                  selected
+                    ? "border-primary ring-1 ring-primary shadow-sm"
+                    : "border-border hover:border-primary hover:shadow-sm"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <span
+                    aria-hidden="true"
+                    className={`mt-0.5 size-5 shrink-0 rounded-md border flex items-center justify-center ${
+                      selected
+                        ? "bg-primary border-primary text-primary-foreground"
+                        : "border-border bg-card"
+                    }`}
+                  >
+                    {selected && (
+                      <svg className="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                       </svg>
-                      {fmtDuration(service.duration)}
-                    </span>
-                    <span>{service.category}</span>
+                    )}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      <span className="font-semibold text-foreground group-hover:text-primary transition-colors">
+                        {service.name}
+                      </span>
+                      {service.popular && (
+                        <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+                          Popular
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-sm text-muted-foreground line-clamp-1 mb-2">
+                      {service.description}
+                    </p>
+                    <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <svg className="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"
+                          />
+                        </svg>
+                        {fmtDuration(service.duration)}
+                      </span>
+                      <span>{service.category}</span>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-lg font-semibold text-foreground">
+                      {fmtPrice(service.price)}
+                    </div>
                   </div>
                 </div>
-                <div className="text-right shrink-0">
-                  <div className="text-lg font-semibold text-foreground">
-                    R$ {service.price.toFixed(2).replace(".", ",")}
+              </button>
+            );
+          })}
+
+          {/* Resumo da seleção + avançar */}
+          <div className="sticky bottom-0 -mx-4 px-4 py-4 bg-background/95 backdrop-blur border-t border-border flex items-center justify-between gap-4">
+            <div className="text-sm" aria-live="polite">
+              {summary.count === 0 ? (
+                <span className="text-muted-foreground">Nenhum serviço selecionado</span>
+              ) : (
+                <>
+                  <div className="font-medium text-foreground">
+                    {summary.count} {summary.count === 1 ? "serviço" : "serviços"} ·{" "}
+                    {fmtDuration(summary.totalDuration)} · {fmtPrice(summary.totalPrice)}
                   </div>
-                  <div className="text-primary text-xs mt-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    Selecionar →
-                  </div>
-                </div>
-              </div>
-            </button>
-          ))}
+                  {summary.count >= MAX_SERVICES && (
+                    <div className="text-xs text-muted-foreground">
+                      Máximo de {MAX_SERVICES} serviços por agendamento
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+            <Button disabled={summary.count === 0} onClick={() => setStep("datetime")}>
+              Continuar
+            </Button>
+          </div>
         </div>
       )}
 
       {/* ── Step: Date & Time ── */}
-      {step === "datetime" && selectedService && (
+      {step === "datetime" && selectedServices.length > 0 && (
         <div className="space-y-6">
-          {/* Selected service summary */}
-          <div className="flex items-center justify-between p-4 bg-secondary border border-border rounded-xl">
-            <div>
-              <div className="font-semibold text-foreground">
-                {selectedService.name}
+          {/* Selected services summary */}
+          <div className="p-4 bg-secondary border border-border rounded-xl space-y-3">
+            <ul className="space-y-2">
+              {selectedServices.map((service, i) => (
+                <li key={service.id} className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-foreground">{service.name}</div>
+                    <div className="text-sm text-muted-foreground">
+                      {fmtDuration(service.duration)} · {fmtPrice(service.price)}
+                      {schedule[i] && ` · ${schedule[i].start}–${schedule[i].end}`}
+                    </div>
+                  </div>
+                  {selectedServices.length > 1 && (
+                    <button
+                      type="button"
+                      aria-label={`Remover ${service.name}`}
+                      onClick={() => toggleService(service)}
+                      className="text-xs text-muted-foreground hover:text-destructive hover:underline shrink-0"
+                    >
+                      Remover
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {selectedServices.length > 1 && (
+              <div className="flex items-center justify-between border-t border-border pt-2 text-sm font-medium text-foreground">
+                <span>Total</span>
+                <span>
+                  {fmtDuration(summary.totalDuration)} · {fmtPrice(summary.totalPrice)}
+                </span>
               </div>
-              <div className="text-sm text-muted-foreground">
-                {fmtDuration(selectedService.duration)} · R${" "}
-                {selectedService.price.toFixed(2).replace(".", ",")}
-              </div>
+            )}
+            <div className="flex items-center gap-4 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  // recomeça a escolha do zero
+                  setSelectedServices([]);
+                  setSelectedDate("");
+                  setSelectedTime("");
+                  setStep("service");
+                }}
+                className="text-primary hover:underline"
+              >
+                Trocar
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep("service")}
+                disabled={selectedServices.length >= MAX_SERVICES}
+                className="text-primary hover:underline disabled:opacity-50 disabled:no-underline"
+              >
+                Adicionar serviços
+              </button>
             </div>
-            <button
-              onClick={() => {
-                setStep("service");
-                setSelectedDate("");
-                setSelectedTime("");
-              }}
-              className="text-xs text-primary hover:underline"
-            >
-              Trocar
-            </button>
           </div>
 
           {/* Calendar */}
@@ -528,7 +627,9 @@ export default function Scheduling({
                   </div>
                   {availability && availability.availableTimes.length === 0 && (
                     <div className="mt-4 p-4 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive text-center">
-                      Não há horários livres neste dia. Por favor, escolha outra data.
+                      {selectedServices.length > 1
+                        ? `Esses serviços juntos (${fmtDuration(summary.totalDuration)}) não cabem neste dia. Escolha outra data ou remova um serviço.`
+                        : 'Não há horários livres neste dia. Por favor, escolha outra data.'}
                     </div>
                   )}
                 </>
@@ -552,33 +653,31 @@ export default function Scheduling({
         <div className="space-y-6">
           {/* Summary */}
           <div className="p-4 bg-secondary border border-border rounded-xl space-y-2 text-sm">
-            {[
-              { label: "Serviço", value: selectedService?.name },
-              {
-                label: "Data",
-                value: selectedDate ? fmtDateDisplay(selectedDate) : "",
-              },
-              { label: "Horário", value: selectedTime },
-              {
-                label: "Duração",
-                value: selectedService
-                  ? fmtDuration(selectedService.duration)
-                  : "",
-              },
-              {
-                label: "Valor",
-                value: selectedService
-                  ? `R$ ${selectedService.price.toFixed(2).replace(".", ",")}`
-                  : "",
-              },
-            ].map(({ label, value }) => (
-              <div key={label} className="flex items-center justify-between">
-                <span className="text-muted-foreground">{label}</span>
-                <span className="font-medium text-foreground capitalize">
-                  {value}
-                </span>
-              </div>
-            ))}
+            <div className="space-y-1">
+              {schedule.map((slot) => (
+                <div key={slot.service.id} className="flex items-center justify-between gap-3">
+                  <span className="font-medium text-foreground">{slot.service.name}</span>
+                  <span className="text-muted-foreground">
+                    {slot.start}–{slot.end}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="border-t border-border pt-2 space-y-2">
+              {[
+                { label: "Data", value: selectedDate ? fmtDateDisplay(selectedDate) : "" },
+                {
+                  label: selectedServices.length > 1 ? "Duração total" : "Duração",
+                  value: fmtDuration(summary.totalDuration),
+                },
+                { label: "Valor", value: fmtPrice(summary.totalPrice) },
+              ].map(({ label, value }) => (
+                <div key={label} className="flex items-center justify-between">
+                  <span className="text-muted-foreground">{label}</span>
+                  <span className="font-medium text-foreground capitalize">{value}</span>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="space-y-4">
@@ -682,30 +781,36 @@ export default function Scheduling({
                 { label: "Reserva", value: confirmedAppointment.reservationCode },
                 { label: "Cliente", value: confirmedAppointment.client.name },
                 {
-                  label: "Serviço",
-                  value: confirmedAppointment.items.map((i) => i.serviceName).join(", "),
-                },
-                {
-                  label: "Profissional",
-                  value: [...new Set(confirmedAppointment.items.map((i) => i.professionalName))].join(", "),
+                  label: confirmedAppointment.items.length > 1 ? "Serviços" : "Serviço",
+                  value: (
+                    <ul className="space-y-1 text-right normal-case">
+                      {[...confirmedAppointment.items]
+                        .sort((x, y) => x.startDateTime.localeCompare(y.startDateTime))
+                        .map((item) => (
+                          <li key={item.id}>
+                            {item.serviceName}{" "}
+                            <span className="text-muted-foreground font-normal">
+                              {item.startDateTime.slice(11, 16)}–{item.endDateTime.slice(11, 16)} ·{" "}
+                              {item.professionalName}
+                            </span>
+                          </li>
+                        ))}
+                    </ul>
+                  ),
                 },
                 {
                   label: "Data",
                   value: fmtDateDisplay(confirmedAppointment.items[0].startDateTime.slice(0, 10)),
                 },
                 {
-                  label: "Horário",
-                  value: confirmedAppointment.items[0].startDateTime.slice(11, 16),
-                },
-                {
-                  label: "Duração estimada",
+                  label: confirmedAppointment.items.length > 1 ? "Duração total" : "Duração estimada",
                   value: fmtDuration(
                     confirmedAppointment.items.reduce((sum, i) => sum + i.plannedDuration, 0),
                   ),
                 },
                 {
                   label: "Valor",
-                  value: `R$ ${confirmedAppointment.totalPrice.toFixed(2).replace(".", ",")}`,
+                  value: fmtPrice(confirmedAppointment.totalPrice),
                 },
               ].map(({ label, value }) => (
                 <div key={label} className="flex items-center justify-between">
