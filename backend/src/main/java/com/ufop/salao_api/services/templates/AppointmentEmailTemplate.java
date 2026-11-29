@@ -117,6 +117,41 @@ public class AppointmentEmailTemplate {
     }
 
 
+    public String reviewRequestHtml(Appointment appointment, String reviewUrl) {
+        Context context = baseContext(appointment, appointment.getItems());
+        context.setVariable("reviewUrl", reviewUrl);
+        return templateEngine.process("email/review-request", context);
+    }
+
+    public String reviewRequestText(Appointment appointment, String reviewUrl) {
+        List<AppointmentItem> items = appointment.getItems();
+        return """
+                Olá, %s! Tudo bem?
+
+                Foi um prazer receber você no Salão da Elisete.
+                Conte como foi o atendimento abaixo:
+
+                Código da reserva: %s
+                Data: %s (%s)
+
+                %s
+                Avalie em menos de um minuto:
+                %s
+
+                O link fica disponível por 30 dias.
+
+                Atenciosamente,
+                Equipe Salão da Elisete
+                """.formatted(
+                appointment.getClient().getName(),
+                appointment.getReservationCode(),
+                formatDate(items),
+                formatWeekday(items),
+                itemsText(items),
+                reviewUrl
+        );
+    }
+
     public String rescheduledHtml(Appointment appointment, LocalDateTime previousStart, String reason,
                                   String confirmUrl, String cancelUrl, Instant expiresAt) {
         Context context = rescheduledContext(appointment, previousStart, reason);

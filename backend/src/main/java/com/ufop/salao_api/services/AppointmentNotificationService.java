@@ -81,6 +81,29 @@ public class AppointmentNotificationService {
         return emailService.sendEmail(email).getStatusEmail() == StatusEmail.SENT;
     }
 
+    static final String REVIEW_PATH = "/avaliacao";
+    static final Duration REVIEW_VALIDITY = Duration.ofDays(30);
+
+    public boolean sendReviewRequest(Appointment appointment) {
+        if (!hasEmail(appointment)) {
+            return false;
+        }
+        AppointmentToken token = tokenService.generate(appointment, AppointmentAction.REVIEW, REVIEW_VALIDITY);
+        String reviewUrl = UriComponentsBuilder.fromUriString(frontendUrl)
+                .path(REVIEW_PATH)
+                .queryParam("token", token.value())
+                .build()
+                .toUriString();
+
+        Email email = new Email();
+        email.setEmailTo(appointment.getClient().getEmail());
+        email.setSubject("Como foi seu atendimento? - Salão da Elisete");
+        email.setText(emailTemplate.reviewRequestText(appointment, reviewUrl));
+        email.setHtml(emailTemplate.reviewRequestHtml(appointment, reviewUrl));
+
+        return emailService.sendEmail(email).getStatusEmail() == StatusEmail.SENT;
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean sendRescheduled(Appointment appointment, LocalDateTime previousStart, String reason) {
         if (!hasEmail(appointment)) {

@@ -73,6 +73,9 @@ public class AppointmentService {
     AppointmentNotificationService appointmentNotificationService;
 
     @Autowired
+    private ReviewRequestService reviewRequestService;
+
+    @Autowired
     private Clock clock;
 
     public static final int MAX_SERVICES_PER_APPOINTMENT = 5;
@@ -634,6 +637,19 @@ public class AppointmentService {
         appointment.setItems(itens);
         Appointment atualizado = repository.save(appointment);
         appointmentHistoryService.registrarMudancaStatus(atualizado, statusAnterior, novoStatus);
+
+        if (novoStatus == AppointmentStatus.CONCLUDED) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    try {
+                        reviewRequestService.requestIfEligible(atualizado, LocalDateTime.now(clock));
+                    } catch (Exception ex) {
+                        log.error("Falha ao pedir avaliação do agendamento {}", atualizado.getId(), ex);
+                    }
+                }
+            });
+        }
         return atualizado;
     }
 }

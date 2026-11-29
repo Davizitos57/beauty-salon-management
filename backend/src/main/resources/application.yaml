@@ -43,3 +43,6 @@ app:
   reminder:
     # Intervalo entre as execuções do job de lembrete (ISO-8601).
     fixed-delay: ${APP_REMINDER_FIXED_DELAY:PT15M}
+  review:
+    # Intervalo entre as execuções do job que pede a avaliação (ISO-8601).
+    fixed-delay: ${APP_REVIEW_FIXED_DELAY:PT15M}
