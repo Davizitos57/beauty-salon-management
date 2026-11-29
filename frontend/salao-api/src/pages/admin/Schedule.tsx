@@ -10,10 +10,12 @@ import { useAppointmentStatusMutate } from '@/hooks/useAppointmentStatusMutate'
 import { useAppointmentMutate } from '@/hooks/useAppointmentMutate'
 import { useAppointmentReschedule } from '@/hooks/useAppointmentReschedule'
 import { useAvailability } from '@/hooks/useAvailability'
+import { useRescheduleAvailability } from '@/hooks/useRescheduleAvailability'
 import { useServiceProfessionals } from '@/hooks/useServiceProfessionals'
 import { getApiErrorMessage } from '@/utils/apiError'
 import { formatPhone, onlyDigits } from '@/utils/phone'
 import { toBackendStatus, toFrontStatus } from '@/utils/appointmentStatus'
+import { MAX_SERVICES, buildSchedule, buildSequentialItems, summarizeSelection } from '@/utils/sequentialItems'
 
 interface ScheduleProps {
   services: Service[] | undefined
@@ -94,8 +96,9 @@ interface NewApptFormData {
   clientName: string
   clientPhone: string
   clientEmail: string
-  serviceId: string
-  /** Vazio = sem preferência (o backend escolhe) */
+  /** serviços na ordem escolhida; são feitos em sequência a partir de um único horário */
+  serviceIds: string[]
+  /** Vazio = sem preferência (o backend escolhe). Só vale com um serviço. */
   professionalId: string
   date: string
   time: string
@@ -106,7 +109,7 @@ const EMPTY_FORM: NewApptFormData = {
   clientName: '',
   clientPhone: '',
   clientEmail: '',
-  serviceId: '',
+  serviceIds: [],
   professionalId: '',
   date: '',
   time: '',
@@ -131,13 +134,32 @@ function NewAppointmentPanel({
   const [submitError, setSubmitError] = useState('')
 
   const { mutateAsync, isPending } = useAppointmentMutate()
-  const { data: professionals = [] } = useServiceProfessionals(form.serviceId)
+  const selectedServices = form.serviceIds
+    .map((id) => services.find((s) => s.id === id))
+    .filter((s): s is Service => !!s)
+  const singleServiceId = form.serviceIds.length === 1 ? form.serviceIds[0] : ''
+  const summary = summarizeSelection(selectedServices)
+  const schedule = form.time ? buildSchedule(selectedServices, form.time) : []
+
+  // a escolha de profissional só existe com um serviço; com vários, o sistema escolhe um por serviço
+  const { data: professionals = [] } = useServiceProfessionals(singleServiceId)
   const { data: availability, isLoading: loadingSlots } = useAvailability(
-    form.serviceId,
+    form.serviceIds,
     form.date,
     form.professionalId || undefined,
   )
   const slots = availability?.availableTimes ?? []
+
+  const toggleService = (id: string) => {
+    setForm((p) => {
+      const selected = p.serviceIds.includes(id)
+      if (!selected && p.serviceIds.length >= MAX_SERVICES) return p
+      const serviceIds = selected ? p.serviceIds.filter((x) => x !== id) : [...p.serviceIds, id]
+      // mudou a lista: a duração total e o profissional deixam de valer
+      return { ...p, serviceIds, professionalId: '', time: '' }
+    })
+    if (errors.serviceId) setErrors((p) => ({ ...p, serviceId: '' }))
+  }
 
   const handlePhoneChange = (value: string) => {
     setForm((p) => ({ ...p, clientPhone: formatPhone(value) }))
@@ -150,7 +172,7 @@ function NewAppointmentPanel({
     if (!form.clientPhone.trim()) errs.clientPhone = 'Telefone é obrigatório'
     else if (onlyDigits(form.clientPhone).length < 10)
       errs.clientPhone = 'Telefone inválido'
-    if (!form.serviceId) errs.serviceId = 'Selecione um serviço'
+    if (form.serviceIds.length === 0) errs.serviceId = 'Selecione pelo menos um serviço'
     if (!form.date) errs.date = 'Selecione uma data'
     if (!form.time) errs.time = 'Selecione um horário'
     setErrors(errs)
@@ -169,14 +191,18 @@ function NewAppointmentPanel({
           email: form.clientEmail.trim(),
         },
         observations: form.notes || undefined,
-        items: [
-          {
-            serviceId: form.serviceId,
-            professionalId: form.professionalId || undefined,
-            date: form.date,
-            startTime: form.time,
-          },
-        ],
+        items:
+          form.serviceIds.length === 1
+            ? [
+                {
+                  serviceId: form.serviceIds[0],
+                  professionalId: form.professionalId || undefined,
+                  date: form.date,
+                  startTime: form.time,
+                },
+              ]
+            : // cada serviço começa quando o anterior termina; o backend escolhe o profissional de cada um
+              buildSequentialItems(selectedServices, form.date, form.time),
       })
       onCreated(created)
     } catch (error) {
@@ -242,42 +268,71 @@ function NewAppointmentPanel({
 
         {/* Service */}
         <div>
-          <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-            Serviço
+          <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+            Serviços
           </div>
+          <p className="text-xs text-muted-foreground mb-3">
+            Escolha um ou mais; são feitos em sequência (máx. {MAX_SERVICES}).
+          </p>
           <div className="space-y-1.5">
-            {services.filter((s) => s.active !== false).map((s) => (
-              <button
-                key={s.id}
-                onClick={() => {
-                  setForm((p) => ({ ...p, serviceId: s.id, professionalId: '', time: '' }))
-                  if (errors.serviceId) setErrors((p) => ({ ...p, serviceId: '' }))
-                }}
-                className={`w-full text-left px-3 py-2.5 rounded-lg border text-sm transition-all ${
-                  form.serviceId === s.id
-                    ? 'border-primary bg-primary/5'
-                    : 'border-border bg-card hover:border-primary/40'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <span className="font-medium text-foreground">{s.name}</span>
-                    <span className="text-muted-foreground text-xs ml-2">{fmtDuration(s.duration)}</span>
+            {services.filter((s) => s.active !== false).map((s) => {
+              const selected = form.serviceIds.includes(s.id)
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={!selected && form.serviceIds.length >= MAX_SERVICES}
+                  onClick={() => toggleService(s.id)}
+                  className={`w-full text-left px-3 py-2.5 rounded-lg border text-sm transition-all disabled:opacity-50 ${
+                    selected
+                      ? 'border-primary bg-primary/5'
+                      : 'border-border bg-card hover:border-primary/40'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span
+                      aria-hidden="true"
+                      className={`size-4 shrink-0 rounded border flex items-center justify-center ${
+                        selected ? 'bg-primary border-primary text-primary-foreground' : 'border-border bg-card'
+                      }`}
+                    >
+                      {selected && (
+                        <svg className="size-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                        </svg>
+                      )}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <span className="font-medium text-foreground">{s.name}</span>
+                      <span className="text-muted-foreground text-xs ml-2">{fmtDuration(s.duration)}</span>
+                    </div>
+                    <span className="text-sm font-semibold text-foreground shrink-0">
+                      R$ {s.price.toFixed(0)}
+                    </span>
                   </div>
-                  <span className="text-sm font-semibold text-foreground shrink-0">
-                    R$ {s.price.toFixed(0)}
-                  </span>
-                </div>
-              </button>
-            ))}
+                </button>
+              )
+            })}
             {errors.serviceId && (
               <p className="text-xs text-destructive">{errors.serviceId}</p>
             )}
           </div>
+          {summary.count > 0 && (
+            <div className="mt-2 text-xs text-muted-foreground" aria-live="polite">
+              {summary.count} {summary.count === 1 ? 'serviço' : 'serviços'} · {fmtDuration(summary.totalDuration)} ·
+              R$ {summary.totalPrice.toFixed(2).replace('.', ',')}
+            </div>
+          )}
         </div>
 
         {/* Professional */}
-        {form.serviceId && (
+        {form.serviceIds.length > 1 && (
+          <p className="text-xs text-muted-foreground">
+            Com mais de um serviço, o sistema escolhe a profissional livre de cada serviço.
+          </p>
+        )}
+        {singleServiceId && (
           <div>
             <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
               Profissional
@@ -328,7 +383,7 @@ function NewAppointmentPanel({
                 <label className="text-sm font-medium text-foreground">
                   Horário <span className="text-primary">*</span>
                 </label>
-                {!form.serviceId ? (
+                {form.serviceIds.length === 0 ? (
                   <div className="p-3 bg-muted rounded-lg text-xs text-muted-foreground text-center">
                     Selecione um serviço para ver os horários livres.
                   </div>
@@ -336,7 +391,9 @@ function NewAppointmentPanel({
                   <div className="text-xs text-muted-foreground">Carregando horários...</div>
                 ) : slots.length === 0 ? (
                   <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-xs text-destructive text-center">
-                    Sem horários disponíveis neste dia. Escolha outra data.
+                    {form.serviceIds.length > 1
+                      ? `Esses serviços juntos (${fmtDuration(summary.totalDuration)}) não cabem neste dia. Escolha outra data ou retire um serviço.`
+                      : 'Sem horários disponíveis neste dia. Escolha outra data.'}
                   </div>
                 ) : (
                   <div className="grid grid-cols-3 gap-1.5">
@@ -357,6 +414,18 @@ function NewAppointmentPanel({
                       </button>
                     ))}
                   </div>
+                )}
+                {schedule.length > 1 && (
+                  <ul className="p-2 bg-muted rounded-lg text-xs text-muted-foreground space-y-0.5">
+                    {schedule.map((slot) => (
+                      <li key={slot.service.id} className="flex justify-between gap-2">
+                        <span>{slot.service.name}</span>
+                        <span>
+                          {slot.start}–{slot.end}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 )}
                 {errors.time && <p className="text-xs text-destructive">{errors.time}</p>}
               </div>
@@ -415,13 +484,13 @@ function DetailPanel({ appointment, onClose, onRescheduled, onStatusChanged }: D
   const status = appointment.status
   const clientEmail = appointment.client?.email?.trim() || ''
 
-  // horários livres do primeiro serviço/profissional; o backend valida todos os serviços ao deslocar
-  const firstItem = appointment.items[0]
-  const { data: availability, isLoading: loadingSlots } = useAvailability(
-    rescheduleMode ? (firstItem?.serviceId ?? '') : '',
-    newDate,
-    firstItem?.professionalId ?? undefined,
-  )
+  // horários em que o agendamento inteiro cabe (todos os serviços, mesma distância entre eles),
+  // pela mesma regra do PATCH de reagendamento
+  const {
+    data: availability,
+    isLoading: loadingSlots,
+    refetch: refetchSlots,
+  } = useRescheduleAvailability(rescheduleMode ? appointment.id : '', newDate)
   const slots = availability?.availableTimes ?? []
 
   const closeReschedule = () => {
@@ -447,6 +516,8 @@ function DetailPanel({ appointment, onClose, onRescheduled, onStatusChanged }: D
     } catch (error) {
       setRescheduleError(getApiErrorMessage(error, 'Não foi possível reagendar. Tente novamente.'))
       setNewTime('')
+      // o horário pode ter sido tomado por outra reserva: atualiza as opções
+      void refetchSlots()
     }
   }
 
@@ -588,7 +659,9 @@ function DetailPanel({ appointment, onClose, onRescheduled, onStatusChanged }: D
                   <div className="text-xs text-muted-foreground">Carregando horários...</div>
                 ) : slots.length === 0 ? (
                   <div className="text-xs text-destructive">
-                    Sem horários livres neste dia. Escolha outra data.
+                    {appointment.items.length > 1
+                      ? 'Nenhum horário comporta todos os serviços deste agendamento neste dia. Escolha outra data.'
+                      : 'Sem horários livres neste dia. Escolha outra data.'}
                   </div>
                 ) : (
                   <div className="grid grid-cols-3 gap-1.5">
@@ -611,7 +684,8 @@ function DetailPanel({ appointment, onClose, onRescheduled, onStatusChanged }: D
             )}
             {appointment.items.length > 1 && (
               <p className="text-xs text-muted-foreground">
-                Os demais serviços acompanham o novo horário, mantendo o intervalo entre eles.
+                O horário escolhido é o do primeiro serviço; os demais acompanham, mantendo o intervalo entre
+                eles. Só aparecem horários em que todos os serviços cabem.
               </p>
             )}
             <Textarea
