@@ -20,7 +20,6 @@ import ClientQuestions from "./pages/admin/ClientQuestions";
 import Reviews from "./pages/admin/Reviews";
 import { useService } from "./hooks/useService.ts";
 import { Service } from "./interfaces/Service.ts";
-import { Appointment } from "./interfaces/Appointment.ts";
 
 const CLIENT_VIEWS: ClientView[] = ["home", "services", "booking", "questions"];
 
@@ -28,9 +27,9 @@ export default function App() {
   const [view, setView] = useState<AppView>("home");
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [questions, setQuestions] = useState<ClientQuestion[]>(CLIENT_QUESTIONS);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
+  const [scheduleDate, setScheduleDate] = useState<string | undefined>(undefined);
 
   const { services } = useService([]);
   let popularServices: Service[] | undefined = [];
@@ -42,10 +41,6 @@ export default function App() {
   const handleServiceSelect = (service: Service) => {
     setSelectedService(service);
     navigate("booking");
-  };
-
-  const handleBookingComplete = (appt: Appointment) => {
-    setAppointments((prev) => [...prev, appt]);
   };
 
   const handleAdminLogin = (password: string): boolean => {
@@ -60,15 +55,6 @@ export default function App() {
   const handleLogout = () => {
     setIsAdminLoggedIn(false);
     navigate("home");
-  };
-
-  const handleUpdateAppointment = (
-    id: string,
-    updates: Partial<Appointment>,
-  ) => {
-    setAppointments((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, ...updates } : a)),
-    );
   };
 
   const handleAnswerQuestion = (id: string, answer: string) => {
@@ -112,7 +98,13 @@ export default function App() {
         {view === "admin-dashboard" && (
           <Dashboard
             navigate={(v) => navigate(v)}
-            onSelectAppointment={(id) => {
+            onOpenSchedule={(date) => {
+              setScheduleDate(date);
+              setSelectedAppointmentId(null);
+              navigate("admin-schedule");
+            }}
+            onSelectAppointment={(id, date) => {
+              setScheduleDate(date);
               setSelectedAppointmentId(id);
               navigate("admin-schedule");
             }}
@@ -120,14 +112,11 @@ export default function App() {
         )}
         {view === "admin-schedule" && (
           <Schedule
-            appointments={appointments}
             services={services}
-            onUpdateAppointment={handleUpdateAppointment}
-            onAddAppointment={(appt) =>
-              setAppointments((prev) => [...prev, appt])
-            }
             selectedAppointmentId={selectedAppointmentId}
             onSelectAppointment={setSelectedAppointmentId}
+            initialDate={scheduleDate}
+            initialView="daily"
           />
         )}
         {view === "admin-manage-services" && (
@@ -165,11 +154,7 @@ export default function App() {
         <Booking
           services={services}
           initialService={selectedService}
-          appointments={appointments}
-          onComplete={(appt) => {
-            handleBookingComplete(appt);
-            setSelectedService(null);
-          }}
+          onComplete={() => setSelectedService(null)}
           onBack={() => navigate("services")}
           onHome={() => navigate("home")}
         />

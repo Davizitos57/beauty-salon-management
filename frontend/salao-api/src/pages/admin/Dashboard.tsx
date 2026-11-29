@@ -5,7 +5,10 @@ import { toFrontStatus } from '@/utils/appointmentStatus'
 
 interface DashboardProps {
   navigate: (view: AdminView) => void
-  onSelectAppointment: (id: string) => void
+  /** Abre a Agenda (visão diária) no dia informado */
+  onOpenSchedule: (date?: string) => void
+  /** Abre a Agenda no dia do atendimento, com o detalhe aberto */
+  onSelectAppointment: (id: string, date?: string) => void
 }
 
 function formatDuration(minutes: number | null): string {
@@ -29,7 +32,7 @@ function formatReferenceDate(isoDate: string): string {
   })
 }
 
-export default function Dashboard({ navigate, onSelectAppointment }: DashboardProps) {
+export default function Dashboard({ navigate, onOpenSchedule, onSelectAppointment }: DashboardProps) {
   const { data, isLoading, isError, refetch } = useDashboard()
 
   if (isError) {
@@ -110,7 +113,7 @@ export default function Dashboard({ navigate, onSelectAppointment }: DashboardPr
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-semibold text-foreground">Agenda de Hoje</h2>
             <button
-              onClick={() => navigate('admin-schedule')}
+              onClick={() => onOpenSchedule(data?.referenceDate)}
               className="text-sm text-primary hover:underline"
             >
               Ver completa →
@@ -132,7 +135,7 @@ export default function Dashboard({ navigate, onSelectAppointment }: DashboardPr
               todayAgenda.map((appt) => (
                 <button
                   key={appt.id}
-                  onClick={() => onSelectAppointment(appt.id)}
+                  onClick={() => onSelectAppointment(appt.id, data?.referenceDate)}
                   className="w-full text-left bg-card border border-border rounded-xl p-4 hover:shadow-sm hover:border-primary/30 transition-all"
                 >
                   <div className="flex items-center gap-3">
