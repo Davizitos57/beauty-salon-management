@@ -21,6 +21,9 @@ export function useAppointmentMutate() {
       queryClient.invalidateQueries({
         queryKey: ["appointments-data"],
       });
+      queryClient.invalidateQueries({
+        queryKey: ["dashboard-data"],
+      });
     },
   });
 

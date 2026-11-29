@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { executeAction, fetchActionPreview } from '@/services/appointmentActionApi'
 
 export function useActionPreview(token: string | null) {
@@ -12,5 +12,12 @@ export function useActionPreview(token: string | null) {
 }
 
 export function useExecuteAction() {
-  return useMutation({ mutationFn: executeAction })
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: executeAction,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-data'] })
+    },
+  })
 }
