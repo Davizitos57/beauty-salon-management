@@ -96,9 +96,7 @@ interface NewApptFormData {
   clientName: string
   clientPhone: string
   clientEmail: string
-  /** serviços na ordem escolhida; são feitos em sequência a partir de um único horário */
   serviceIds: string[]
-  /** Vazio = sem preferência (o backend escolhe). Só vale com um serviço. */
   professionalId: string
   date: string
   time: string
@@ -141,7 +139,6 @@ function NewAppointmentPanel({
   const summary = summarizeSelection(selectedServices)
   const schedule = form.time ? buildSchedule(selectedServices, form.time) : []
 
-  // a escolha de profissional só existe com um serviço; com vários, o sistema escolhe um por serviço
   const { data: professionals = [] } = useServiceProfessionals(singleServiceId)
   const { data: availability, isLoading: loadingSlots } = useAvailability(
     form.serviceIds,
@@ -155,7 +152,6 @@ function NewAppointmentPanel({
       const selected = p.serviceIds.includes(id)
       if (!selected && p.serviceIds.length >= MAX_SERVICES) return p
       const serviceIds = selected ? p.serviceIds.filter((x) => x !== id) : [...p.serviceIds, id]
-      // mudou a lista: a duração total e o profissional deixam de valer
       return { ...p, serviceIds, professionalId: '', time: '' }
     })
     if (errors.serviceId) setErrors((p) => ({ ...p, serviceId: '' }))
@@ -201,8 +197,7 @@ function NewAppointmentPanel({
                   startTime: form.time,
                 },
               ]
-            : // cada serviço começa quando o anterior termina; o backend escolhe o profissional de cada um
-              buildSequentialItems(selectedServices, form.date, form.time),
+            : buildSequentialItems(selectedServices, form.date, form.time),
       })
       onCreated(created)
     } catch (error) {
@@ -484,8 +479,6 @@ function DetailPanel({ appointment, onClose, onRescheduled, onStatusChanged }: D
   const status = appointment.status
   const clientEmail = appointment.client?.email?.trim() || ''
 
-  // horários em que o agendamento inteiro cabe (todos os serviços, mesma distância entre eles),
-  // pela mesma regra do PATCH de reagendamento
   const {
     data: availability,
     isLoading: loadingSlots,
@@ -516,7 +509,6 @@ function DetailPanel({ appointment, onClose, onRescheduled, onStatusChanged }: D
     } catch (error) {
       setRescheduleError(getApiErrorMessage(error, 'Não foi possível reagendar. Tente novamente.'))
       setNewTime('')
-      // o horário pode ter sido tomado por outra reserva: atualiza as opções
       void refetchSlots()
     }
   }

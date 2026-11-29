@@ -61,7 +61,6 @@ export default function Scheduling({
   onHome,
 }: BookingProps) {
   const [step, setStep] = useState<Step>(initialService ? 'datetime' : 'service')
-  // serviços na ordem escolhida; são feitos em sequência a partir de um único horário
   const [selectedServices, setSelectedServices] = useState<Service[]>(initialService ? [initialService] : [])
   const [selectedDate, setSelectedDate] = useState('')
   const [selectedTime, setSelectedTime] = useState('')
@@ -97,7 +96,6 @@ export default function Scheduling({
   const summary = summarizeSelection(selectedServices)
   const schedule = selectedTime ? buildSchedule(selectedServices, selectedTime) : []
 
-  // mudou a lista: o horário escolhido deixa de valer (a duração total mudou)
   const changeServices = (next: Service[]) => {
     setSelectedServices(next)
     setSelectedTime('')
@@ -152,7 +150,6 @@ export default function Scheduling({
       },
       observations: formData.notes || undefined,
       // sem professionalId: o backend escolhe o primeiro profissional livre
-      // cada serviço começa quando o anterior termina
       items: buildSequentialItems(selectedServices, selectedDate, selectedTime),
     }
 
@@ -357,7 +354,6 @@ export default function Scheduling({
             );
           })}
 
-          {/* Resumo da seleção + avançar */}
           <div className="sticky bottom-0 -mx-4 px-4 py-4 bg-background/95 backdrop-blur border-t border-border flex items-center justify-between gap-4">
             <div className="text-sm" aria-live="polite">
               {summary.count === 0 ? (
@@ -386,7 +382,6 @@ export default function Scheduling({
       {/* ── Step: Date & Time ── */}
       {step === "datetime" && selectedServices.length > 0 && (
         <div className="space-y-6">
-          {/* Selected services summary */}
           <div className="p-4 bg-secondary border border-border rounded-xl space-y-3">
             <ul className="space-y-2">
               {selectedServices.map((service, i) => (
@@ -423,7 +418,6 @@ export default function Scheduling({
               <button
                 type="button"
                 onClick={() => {
-                  // recomeça a escolha do zero
                   setSelectedServices([]);
                   setSelectedDate("");
                   setSelectedTime("");

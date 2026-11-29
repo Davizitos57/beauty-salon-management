@@ -11,18 +11,12 @@ export const getAvailability = async (
     params:
       serviceIds.length === 1
         ? { serviceId: serviceIds[0], date, professionalId: professionalId || undefined }
-        : // vários serviços: o backend calcula a sequência inteira (o 2º começa quando o 1º termina)
-          { serviceIds, date },
-    // serviceIds=a&serviceIds=b (e não serviceIds[]=a)
+        : { serviceIds, date },
     paramsSerializer: { indexes: null },
   });
   return response.data;
 };
 
-/**
- * Horários de início livres para um ou mais serviços feitos em sequência no dia.
- * `professionalId` só vale com um serviço.
- */
 export const useAvailability = (
   serviceId: string | string[],
   date: string,
