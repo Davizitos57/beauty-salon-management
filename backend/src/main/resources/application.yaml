@@ -8,6 +8,12 @@ spring:
     username: ${SPRING_DATABASE_USERNAME}
     password: ${SPRING_DATABASE_PASSWORD}
 
+  docker:
+    compose:
+      # O docker-compose.yml fica na raiz do projeto (não em backend/); o banco sobe com
+      # `docker compose up postgres` e a conexão vem das variáveis SPRING_DATABASE_*.
+      enabled: ${SPRING_DOCKER_COMPOSE_ENABLED:false}
+
   jpa:
     hibernate:
       ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:update}
