@@ -1,14 +1,20 @@
 package com.ufop.salao_api.controllers;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.ufop.salao_api.controllers.payloads.service.ProfessionalSummary;
 import com.ufop.salao_api.entities.SalonService;
+import com.ufop.salao_api.exception.RecursoNaoEncontradoException;
+import com.ufop.salao_api.repositories.ProfessionalServiceRepository;
 import com.ufop.salao_api.repositories.ServiceRepository;
 
 @RestController
@@ -18,9 +24,26 @@ public class ServiceController {
     @Autowired
     ServiceRepository serviceRepository;
 
+    @Autowired
+    ProfessionalServiceRepository professionalServiceRepository;
+
     @GetMapping
     ResponseEntity<List<SalonService>> findAllService() {
         List<SalonService> services = serviceRepository.findAll();
         return ResponseEntity.ok(services);
+    }
+
+    @GetMapping("/{serviceId}/professionals")
+    ResponseEntity<List<ProfessionalSummary>> findProfessionals(@PathVariable UUID serviceId) {
+        if (!serviceRepository.existsById(serviceId)) {
+            throw new RecursoNaoEncontradoException("Serviço não encontrado");
+        }
+        List<ProfessionalSummary> professionals = professionalServiceRepository.findByServiceId(serviceId).stream()
+                .map(ps -> ps.getProfessional())
+                .filter(p -> p != null && p.isActive())
+                .sorted(Comparator.comparing(p -> p.getName(), String.CASE_INSENSITIVE_ORDER))
+                .map(p -> new ProfessionalSummary(p.getId(), p.getName()))
+                .toList();
+        return ResponseEntity.ok(professionals);
     }
 }
