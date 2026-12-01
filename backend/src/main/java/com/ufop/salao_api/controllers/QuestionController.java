@@ -3,7 +3,6 @@ package com.ufop.salao_api.controllers;
 import java.util.List;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,16 +24,15 @@ import org.springframework.web.bind.annotation.PathVariable;
 @RequestMapping("/questions")
 public class QuestionController {
 
-    @Autowired
-    private QuestionService questionService;
+    private final QuestionService questionService;
+
+    public QuestionController(QuestionService questionService) {
+        this.questionService = questionService;
+    }
 
     @PostMapping
     public ResponseEntity<Question> criar(@RequestBody QuestionRequest request) {
-
-        Question questaoFeita = questionService.criar(
-                request.clientId(),
-                request.pergunta());
-
+        Question questaoFeita = questionService.criar(request.clientId(), request.pergunta());
         return ResponseEntity.status(HttpStatus.CREATED).body(questaoFeita);
     }
 

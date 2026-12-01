@@ -4,7 +4,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,11 +17,14 @@ import com.ufop.salao_api.repositories.QuestionRepository;
 @Service 
 public class QuestionService {
     
-    @Autowired 
-    private QuestionRepository questionRepository;
+    private final QuestionRepository questionRepository;
 
-    @Autowired 
-    private ClientRepository clientRepository; 
+    private final ClientRepository clientRepository;
+
+    public QuestionService(QuestionRepository questionRepository, ClientRepository clientRepository) {
+        this.questionRepository = questionRepository;
+        this.clientRepository = clientRepository;
+    }
 
     @Transactional
     public Question criar(UUID clientId, String pergunta) {

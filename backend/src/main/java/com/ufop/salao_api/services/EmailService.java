@@ -6,7 +6,6 @@ import com.ufop.salao_api.repositories.EmailRepository;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.MailException;
@@ -28,10 +27,13 @@ public class EmailService {
     public static final String LOGO_CID = "logo";
     private static final ClassPathResource LOGO = new ClassPathResource("static/email/logo.png");
 
-    @Autowired
-    private EmailRepository emailRepository;
-    @Autowired
-    private JavaMailSender emailSender;
+    private final EmailRepository emailRepository;
+    private final JavaMailSender emailSender;
+
+    public EmailService(EmailRepository emailRepository, JavaMailSender emailSender) {
+        this.emailRepository = emailRepository;
+        this.emailSender = emailSender;
+    }
 
     @Value(value = "${spring.mail.username}")
     private String emailFrom;

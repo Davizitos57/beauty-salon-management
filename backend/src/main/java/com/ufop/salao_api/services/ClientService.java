@@ -2,14 +2,15 @@ package com.ufop.salao_api.services;
 
 import com.ufop.salao_api.entities.Client;
 import com.ufop.salao_api.repositories.ClientRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
 public class ClientService {
 
-    @Autowired
-    private ClientRepository clientRepository;
+    private final ClientRepository clientRepository;
+    public ClientService(ClientRepository clientRepository) {
+        this.clientRepository = clientRepository;
+    }
 
     public Client createClient(Client client) {
         return clientRepository.save(client);

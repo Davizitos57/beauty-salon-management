@@ -16,7 +16,6 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -45,38 +44,41 @@ import com.ufop.salao_api.repositories.ServiceRepository;
 @Service
 public class AppointmentService {
 
-    @Autowired
-    private AppointmentRepository repository;
+    private final AppointmentRepository repository;
+    private final AppointmentItemRepository appointmentItemRepository;
+    private final ClientService clientService;
+    private final ServiceRepository serviceRepository;
+    private final ProfessionalServiceRepository professionalServiceRepository;
+    private final ProfessionalRepository professionalRepository;
+    private final ScheduleRepository scheduleRepository;
+    private final AppointmentHistoryService appointmentHistoryService;
+    private final AppointmentNotificationService appointmentNotificationService;
+    private final ReviewRequestService reviewRequestService;
+    private final Clock clock;
 
-    @Autowired
-    private AppointmentItemRepository appointmentItemRepository;
-
-    @Autowired
-    private ClientService clientService;
-
-    @Autowired
-    private ServiceRepository serviceRepository;
-
-    @Autowired
-    private ProfessionalServiceRepository professionalServiceRepository;
-
-    @Autowired
-    private ProfessionalRepository professionalRepository;
-
-    @Autowired
-    private ScheduleRepository scheduleRepository;
-
-    @Autowired
-    private AppointmentHistoryService appointmentHistoryService;
-
-    @Autowired
-    AppointmentNotificationService appointmentNotificationService;
-
-    @Autowired
-    private ReviewRequestService reviewRequestService;
-
-    @Autowired
-    private Clock clock;
+    public AppointmentService(AppointmentRepository repository,
+            AppointmentItemRepository appointmentItemRepository,
+            ClientService clientService,
+            ServiceRepository serviceRepository,
+            ProfessionalServiceRepository professionalServiceRepository,
+            ProfessionalRepository professionalRepository,
+            ScheduleRepository scheduleRepository,
+            AppointmentHistoryService appointmentHistoryService,
+            AppointmentNotificationService appointmentNotificationService,
+            ReviewRequestService reviewRequestService,
+            Clock clock) {
+        this.repository = repository;
+        this.appointmentItemRepository = appointmentItemRepository;
+        this.clientService = clientService;
+        this.serviceRepository = serviceRepository;
+        this.professionalServiceRepository = professionalServiceRepository;
+        this.professionalRepository = professionalRepository;
+        this.scheduleRepository = scheduleRepository;
+        this.appointmentHistoryService = appointmentHistoryService;
+        this.appointmentNotificationService = appointmentNotificationService;
+        this.reviewRequestService = reviewRequestService;
+        this.clock = clock;
+    }
 
     public static final int MAX_SERVICES_PER_APPOINTMENT = 5;
 
@@ -85,21 +87,13 @@ public class AppointmentService {
     @Transactional
     public Appointment createAppointment(AppointmentRequest request) {
         if (request == null) {
-            throw new IllegalArgumentException(
-                "Os dados do agendamento são obrigatórios"
-            );
+            throw new IllegalArgumentException("Os dados do agendamento são obrigatórios");
         }
-
         if (request.client() == null) {
-            throw new IllegalArgumentException(
-                "O cliente deve ser informado"
-            );
+            throw new IllegalArgumentException("O cliente deve ser informado");
         }
-
         if (request.items() == null || request.items().isEmpty()) {
-            throw new IllegalArgumentException(
-                "O agendamento deve possuir pelo menos um serviço"
-            );
+            throw new IllegalArgumentException("O agendamento deve possuir pelo menos um serviço");
         }
 
     Client client = clientService.findOrCreateClient(request.client());
@@ -135,7 +129,8 @@ public class AppointmentService {
                         savedAppointment,
                         itensSalvos
                     );
-                } catch (Exception ex) {
+                } 
+                catch (Exception ex) {
                     log.error(
                         "Falha na confirmação do agendamento {}",
                         savedAppointment.getId(),

@@ -5,7 +5,6 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,10 +20,13 @@ import com.ufop.salao_api.repositories.AppointmentRepository;
 @Service
 public class AppointmentHistoryService {
 
-    @Autowired
-    private AppointmentHistoryRepository appointmentHistoryRepository;
-    @Autowired 
-    private AppointmentRepository appointmentRepository;
+    private final AppointmentHistoryRepository appointmentHistoryRepository;
+    private final AppointmentRepository appointmentRepository;
+
+    public AppointmentHistoryService(AppointmentHistoryRepository appointmentHistoryRepository, AppointmentRepository appointmentRepository) {
+        this.appointmentHistoryRepository = appointmentHistoryRepository;
+        this.appointmentRepository = appointmentRepository;
+    }
 
     @Transactional
     public AppointmentHistory registrarMudancaStatus(Appointment appointment, AppointmentStatus previousStatus,AppointmentStatus newStatus) {

@@ -4,7 +4,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,12 +19,13 @@ import com.ufop.salao_api.repositories.ServiceRepository;
 @RestController
 @RequestMapping("/services")
 public class ServiceController {
+    private final ServiceRepository serviceRepository;
+    private final ProfessionalServiceRepository professionalServiceRepository;
 
-    @Autowired
-    ServiceRepository serviceRepository;
-
-    @Autowired
-    ProfessionalServiceRepository professionalServiceRepository;
+    public ServiceController(ServiceRepository serviceRepository, ProfessionalServiceRepository professionalServiceRepository) {
+        this.serviceRepository = serviceRepository;
+        this.professionalServiceRepository = professionalServiceRepository;
+    }
 
     @GetMapping
     ResponseEntity<List<SalonService>> findAllService() {

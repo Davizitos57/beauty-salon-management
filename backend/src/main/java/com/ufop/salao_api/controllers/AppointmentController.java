@@ -13,7 +13,6 @@ import com.ufop.salao_api.entities.enums.AppointmentStatus;
 import com.ufop.salao_api.services.AgendaService;
 import com.ufop.salao_api.services.AppointmentHistoryService;
 import com.ufop.salao_api.services.AppointmentService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,14 +29,14 @@ import jakarta.validation.Valid;
 @RequestMapping("/appointments")
 public class AppointmentController {
 
-    @Autowired
-    private AppointmentService appointmentService;
-
-    @Autowired
-    private AppointmentHistoryService appointmentHistoryService;
-
-    @Autowired
-    private AgendaService agendaService;
+    private final AppointmentService appointmentService;
+    private final AppointmentHistoryService appointmentHistoryService;
+    private final AgendaService agendaService;
+    public AppointmentController(AppointmentService appointmentService, AppointmentHistoryService appointmentHistoryService, AgendaService agendaService) {
+        this.appointmentService = appointmentService;
+        this.appointmentHistoryService = appointmentHistoryService;
+        this.agendaService = agendaService;
+    }
 
     @PostMapping
     public ResponseEntity<AppointmentResponse> criarAgendamento(@Valid @RequestBody AppointmentRequest request) {
