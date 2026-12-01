@@ -18,6 +18,7 @@ import com.ufop.salao_api.services.token.AppointmentTokenService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.postgresql.util.PSQLException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -85,9 +86,13 @@ public class ReviewService {
         Review review = new Review(appointment, nota, normalize(comentario));
         review.setDataPostagem(LocalDate.now(clock));
         try {
-            return reviewRepository.save(review);
+            return reviewRepository.saveAndFlush(review);
         } catch (DataIntegrityViolationException e) {
-            throw alreadyReviewed();
+            if (isDuplicateReview(e)) {
+                throw alreadyReviewed();
+            }
+
+            throw e;
         }
     }
 
@@ -133,5 +138,19 @@ public class ReviewService {
 
     private static AppointmentActionNotAllowedException alreadyReviewed() {
         return new AppointmentActionNotAllowedException("Este atendimento já foi avaliado.");
+    }
+
+    private static boolean isDuplicateReview(Throwable exception) {
+        Throwable causa = exception;
+
+        while (causa != null) {
+            if (causa instanceof PSQLException erroPostgres && "23505".equals(erroPostgres.getSQLState()) && erroPostgres.getServerErrorMessage() != null
+                    && "ukvroos1rdslok15k6q2go3p15".equals(erroPostgres.getServerErrorMessage().getConstraint())) {
+                return true;
+            }
+            causa = causa.getCause();
+        }
+
+        return false;
     }
 }
