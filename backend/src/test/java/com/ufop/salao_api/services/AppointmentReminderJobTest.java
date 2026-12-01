@@ -5,6 +5,7 @@ import com.ufop.salao_api.entities.enums.AppointmentStatus;
 import com.ufop.salao_api.repositories.AppointmentRepository;
 import org.junit.jupiter.api.Test;
 
+import java.util.Set;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -14,6 +15,8 @@ import static com.ufop.salao_api.support.AppointmentFixtures.appointment;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+
+import com.ufop.salao_api.services.jobs.AppointmentReminderJob;
 
 class AppointmentReminderJobTest {
 
@@ -36,9 +39,8 @@ class AppointmentReminderJobTest {
         // A janela (agora + 12h, agora + 24h] é aplicada na consulta, sobre o primeiro serviço.
         Appointment in20h = at(NOW.plusHours(20));
         Appointment in24h = at(NOW.plusHours(24));
-        when(repository.findReminderCandidates(
-                AppointmentStatus.SCHEDULED, NOW.plusHours(12), NOW.plusHours(24)))
-                .thenReturn(List.of(in20h, in24h));
+        when(repository.findReminderCandidates(Set.of(AppointmentStatus.SCHEDULED, AppointmentStatus.RESCHEDULED),
+            NOW.plusHours(12), NOW.plusHours(24))).thenReturn(List.of(in20h, in24h));
         when(notificationService.sendReminder(any())).thenReturn(true);
 
         job.sendReminders();
