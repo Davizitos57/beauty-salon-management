@@ -330,6 +330,10 @@ public class AppointmentService {
             throw new IllegalArgumentException("O agendamento deve possuir pelo menos um serviço");
         }
 
+        if (requests.size() > MAX_SERVICES_PER_APPOINTMENT) {
+            throw new IllegalArgumentException("Selecione no máximo " + MAX_SERVICES_PER_APPOINTMENT + " serviços");
+        }
+
         List<AppointmentItem> itensPreparados = new ArrayList<>();
 
         for (AppointmentItemRequest request : requests) {
