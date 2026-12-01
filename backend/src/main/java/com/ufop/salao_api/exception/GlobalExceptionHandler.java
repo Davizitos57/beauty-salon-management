@@ -1,16 +1,19 @@
 package com.ufop.salao_api.exception;
 
+import org.postgresql.util.PSQLException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    private static final String CONSTRAINT_AGENDAMENTO = "appointment_items_no_overlap";
 
     @ExceptionHandler(RecursoNaoEncontradoException.class)
-    public ProblemDetail tratarRecursoNaoEncontrado(
-            RecursoNaoEncontradoException exception) {
+    public ProblemDetail tratarRecursoNaoEncontrado(RecursoNaoEncontradoException exception) {
 
         ProblemDetail problema = ProblemDetail.forStatus(HttpStatus.NOT_FOUND);
 
@@ -20,10 +23,6 @@ public class GlobalExceptionHandler {
         return problema;
     }
 
-    /**
-     * Token de confirmação/cancelamento inválido. O campo {@code code} permite
-     * ao frontend escolher a mensagem: MALFORMED, BAD_SIGNATURE, EXPIRED ou STALE.
-     */
     @ExceptionHandler(InvalidTokenException.class)
     public ProblemDetail tratarTokenInvalido(InvalidTokenException exception) {
         HttpStatus status = switch (exception.getReason()) {
@@ -41,7 +40,8 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(AppointmentActionNotAllowedException.class)
-    public ProblemDetail tratarAcaoNaoPermitida(AppointmentActionNotAllowedException exception) {
+    public ProblemDetail tratarAcaoNaoPermitida(
+            AppointmentActionNotAllowedException exception) {
 
         ProblemDetail problema = ProblemDetail.forStatus(HttpStatus.CONFLICT);
 
@@ -54,7 +54,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail tratarArgumentoInvalido(
-        IllegalArgumentException exception) {
+            IllegalArgumentException exception) {
 
         ProblemDetail problema = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
 
@@ -62,5 +62,48 @@ public class GlobalExceptionHandler {
         problema.setDetail(exception.getMessage());
 
         return problema;
+    }
+
+    @ExceptionHandler({
+            DataIntegrityViolationException.class,
+            TransactionSystemException.class
+    })
+    public ProblemDetail tratarErroPersistencia(Exception exception) {
+
+        if (conflitoHorario(exception)) {
+            ProblemDetail problema = ProblemDetail.forStatus(HttpStatus.CONFLICT);
+
+            problema.setTitle("Conflito de agendamento");
+            problema.setDetail("Este profissional já possui um agendamento no horário solicitado.");
+            problema.setProperty("code", "APPOINTMENT_TIME_CONFLICT");
+
+            return problema;
+        }
+
+        ProblemDetail problema = ProblemDetail.forStatus(HttpStatus.INTERNAL_SERVER_ERROR);
+
+        problema.setTitle("Erro interno");
+        problema.setDetail("Não foi possível concluir a operação.");
+
+        return problema;
+    }
+
+    private boolean conflitoHorario(Throwable exception) {
+        Throwable causa = exception;
+
+        while (causa != null) {
+            if (causa instanceof PSQLException erroPostgres
+                    && "23P01".equals(erroPostgres.getSQLState())
+                    && erroPostgres.getServerErrorMessage() != null
+                    && CONSTRAINT_AGENDAMENTO.equals(
+                            erroPostgres.getServerErrorMessage().getConstraint()
+                    )) {
+                return true;
+            }
+
+            causa = causa.getCause();
+        }
+
+        return false;
     }
 }
