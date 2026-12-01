@@ -34,6 +34,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
@@ -312,4 +313,115 @@ class SecurityConfigTest {
                 when(professionalRepository.findByEmailIgnoreCase(email))
                         .thenReturn(Optional.of(profissional));
         }
+
+        @Test
+        void adminPodeAtualizarServico() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        SalonService atualizado = new SalonService();
+        atualizado.setId(id);
+        atualizado.setName("Corte atualizado");
+        atualizado.setPrice(new BigDecimal("80.00"));
+        atualizado.setDuration(60);
+        atualizado.setCategory(Category.HAIR);
+        atualizado.setActive(true);
+
+        when(serviceManagementService.atualizar(
+                eq(id), any(ServiceRequest.class)))
+                .thenReturn(atualizado);
+
+        mockMvc.perform(put("/services/{id}", id)
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        ))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "name": "Corte atualizado",
+                                "description": "Novo corte",
+                                "price": 80.00,
+                                "duration": 60,
+                                "category": "HAIR",
+                                "popular": true
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.name").value("Corte atualizado"));
+
+        verify(serviceManagementService)
+                .atualizar(eq(id), any(ServiceRequest.class));
+        }
+
+        @Test
+        void adminNaoPodeAtualizarServicoComDadosInvalidos()
+                throws Exception {
+
+        UUID id = UUID.randomUUID();
+
+        mockMvc.perform(put("/services/{id}", id)
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        ))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "name": "",
+                                "price": -20.00,
+                                "duration": 0,
+                                "category": "HAIR"
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(serviceManagementService);
+        }
+
+        @Test
+        void visitanteNaoPodeAtualizarServico() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        mockMvc.perform(put("/services/{id}", id)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "name": "Corte atualizado",
+                                "price": 80.00,
+                                "duration": 60,
+                                "category": "HAIR"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(serviceManagementService);
+        }
+
+        @Test
+        void adminNaoPodeAtualizarServicoSemCsrf() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        mockMvc.perform(put("/services/{id}", id)
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        ))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "name": "Corte atualizado",
+                                "price": 80.00,
+                                "duration": 60,
+                                "category": "HAIR"
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(serviceManagementService);
+        }
+
 }

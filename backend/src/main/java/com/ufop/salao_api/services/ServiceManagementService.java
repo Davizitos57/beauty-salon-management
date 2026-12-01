@@ -40,4 +40,19 @@ public class ServiceManagementService {
         return serviceRepository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Serviço não encontrado"));
     }
+
+    @Transactional
+    public SalonService atualizar(UUID id, ServiceRequest request) {
+        SalonService service = buscarPorId(id);
+
+        service.setName(request.name().trim());
+        service.setDescription(request.description());
+        service.setObservations(request.observations());
+        service.setPrice(request.price());
+        service.setDuration(request.duration());
+        service.setCategory(request.category());
+        service.setPopular(Boolean.TRUE.equals(request.popular()));
+
+        return serviceRepository.save(service);
+    }
 }

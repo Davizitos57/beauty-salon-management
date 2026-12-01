@@ -22,6 +22,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.PutMapping;
 
 @RestController
 @RequestMapping("/services")
@@ -69,4 +70,9 @@ public class ServiceController {
         return ResponseEntity.ok(professionals);
     }
 
+    @PutMapping("/{serviceId}")
+    public ResponseEntity<SalonService> atualizar(@PathVariable UUID serviceId, @Valid @RequestBody ServiceRequest request) {
+        SalonService service = serviceManagementService.atualizar(serviceId, request);
+        return ResponseEntity.ok(service);
+    }
 }
