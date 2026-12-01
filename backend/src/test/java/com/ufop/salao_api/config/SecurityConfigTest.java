@@ -4,12 +4,18 @@ import com.ufop.salao_api.controllers.DashboardController;
 import com.ufop.salao_api.controllers.QuestionController;
 import com.ufop.salao_api.controllers.ServiceController;
 import com.ufop.salao_api.controllers.CsrfController;
+import com.ufop.salao_api.controllers.payloads.service.ServiceRequest;
+import com.ufop.salao_api.entities.SalonService;
+import com.ufop.salao_api.entities.enums.Category;
 import com.ufop.salao_api.entities.Professional;
 import com.ufop.salao_api.repositories.ProfessionalRepository;
 import com.ufop.salao_api.repositories.ProfessionalServiceRepository;
 import com.ufop.salao_api.repositories.ServiceRepository;
 import com.ufop.salao_api.services.DashboardService;
 import com.ufop.salao_api.services.QuestionService;
+import com.ufop.salao_api.services.ServiceManagementService;
+
+import java.math.BigDecimal;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +33,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
@@ -61,6 +68,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private QuestionService questionService;
+
+    @MockitoBean
+    private ServiceManagementService serviceManagementService;
 
     @Test
     void visitantePodeConsultarServicos() throws Exception {
@@ -160,10 +170,105 @@ class SecurityConfigTest {
                 .andExpect(jsonPath("$.headerName").value("X-CSRF-TOKEN"));
     }
 
-    private void configurarProfissional(
-            String email,
-            boolean ativo
-    ) {
+
+        @Test
+        void adminPodeCadastrarServico() throws Exception {
+        SalonService service = new SalonService();
+        service.setName("Corte feminino");
+        service.setPrice(new BigDecimal("65.00"));
+        service.setDuration(45);
+        service.setCategory(Category.HAIR);
+
+        when(serviceManagementService.criar(any(ServiceRequest.class)))
+                .thenReturn(service);
+
+        mockMvc.perform(post("/services")
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        ))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "name": "Corte feminino",
+                                "description": "Corte de cabelo",
+                                "price": 65.00,
+                                "duration": 45,
+                                "category": "HAIR",
+                                "popular": false
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Corte feminino"));
+
+        verify(serviceManagementService)
+                .criar(any(ServiceRequest.class));
+        }
+
+        @Test
+        void adminNaoPodeCadastrarServicoInvalido() throws Exception {
+        mockMvc.perform(post("/services")
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        ))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "name": "",
+                                "price": -10.00,
+                                "duration": 0,
+                                "category": "HAIR"
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(serviceManagementService);
+        }
+
+        @Test
+        void visitanteNaoPodeCadastrarServico() throws Exception {
+        mockMvc.perform(post("/services")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "name": "Corte feminino",
+                                "price": 65.00,
+                                "duration": 45,
+                                "category": "HAIR"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(serviceManagementService);
+        }
+
+        @Test
+        void adminNaoPodeCadastrarServicoSemCsrf() throws Exception {
+        mockMvc.perform(post("/services")
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        ))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "name": "Corte feminino",
+                                "price": 65.00,
+                                "duration": 45,
+                                "category": "HAIR"
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(serviceManagementService);
+        }
+
+
+    private void configurarProfissional(String email, boolean ativo) {
         Professional profissional = mock(Professional.class);
 
         when(profissional.getEmail()).thenReturn(email);

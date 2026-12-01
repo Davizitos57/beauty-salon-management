@@ -15,16 +15,32 @@ import com.ufop.salao_api.entities.SalonService;
 import com.ufop.salao_api.exception.RecursoNaoEncontradoException;
 import com.ufop.salao_api.repositories.ProfessionalServiceRepository;
 import com.ufop.salao_api.repositories.ServiceRepository;
+import com.ufop.salao_api.controllers.payloads.service.ServiceRequest;
+import com.ufop.salao_api.services.ServiceManagementService;
+
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 
 @RestController
 @RequestMapping("/services")
 public class ServiceController {
     private final ServiceRepository serviceRepository;
     private final ProfessionalServiceRepository professionalServiceRepository;
+    private final ServiceManagementService serviceManagementService;
 
-    public ServiceController(ServiceRepository serviceRepository, ProfessionalServiceRepository professionalServiceRepository) {
+    public ServiceController(ServiceRepository serviceRepository, ProfessionalServiceRepository professionalServiceRepository,
+        ServiceManagementService serviceManagementService) {
         this.serviceRepository = serviceRepository;
         this.professionalServiceRepository = professionalServiceRepository;
+        this.serviceManagementService = serviceManagementService;
+    }
+
+    @PostMapping
+    public ResponseEntity<SalonService> criar(@Valid @RequestBody ServiceRequest request) {
+        SalonService service = serviceManagementService.criar(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(service);
     }
 
     @GetMapping
