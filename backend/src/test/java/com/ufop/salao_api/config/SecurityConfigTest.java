@@ -1,0 +1,177 @@
+package com.ufop.salao_api.config;
+
+import com.ufop.salao_api.controllers.DashboardController;
+import com.ufop.salao_api.controllers.QuestionController;
+import com.ufop.salao_api.controllers.ServiceController;
+import com.ufop.salao_api.controllers.CsrfController;
+import com.ufop.salao_api.entities.Professional;
+import com.ufop.salao_api.repositories.ProfessionalRepository;
+import com.ufop.salao_api.repositories.ProfessionalServiceRepository;
+import com.ufop.salao_api.repositories.ServiceRepository;
+import com.ufop.salao_api.services.DashboardService;
+import com.ufop.salao_api.services.QuestionService;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest({DashboardController.class, ServiceController.class, QuestionController.class, CsrfController.class})
+@Import({SecurityConfig.class, AuthenticationConfig.class})
+@TestPropertySource(properties = {
+        "ADMIN_USERNAME=elisete",
+        "ADMIN_PASSWORD=senha-administrativa-segura-123"
+})
+class SecurityConfigTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @MockitoBean
+    private DashboardService dashboardService;
+
+    @MockitoBean
+    private ServiceRepository serviceRepository;
+
+    @MockitoBean
+    private ProfessionalServiceRepository professionalServiceRepository;
+
+    @MockitoBean
+    private ProfessionalRepository professionalRepository;
+
+    @MockitoBean
+    private QuestionService questionService;
+
+    @Test
+    void visitantePodeConsultarServicos() throws Exception {
+        when(serviceRepository.findAll()).thenReturn(List.of());
+
+        mockMvc.perform(get("/services"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void visitanteNaoPodeAcessarDashboard() throws Exception {
+        mockMvc.perform(get("/dashboard"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(dashboardService);
+    }
+
+    @Test
+    void adminPodeAcessarDashboard() throws Exception {
+        mockMvc.perform(get("/dashboard")
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        )))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void adminComSenhaIncorretaNaoPodeAcessarDashboard()
+            throws Exception {
+
+        mockMvc.perform(get("/dashboard")
+                        .with(httpBasic("elisete", "senha-incorreta")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void profissionalNaoPodeAcessarDashboard() throws Exception {
+        configurarProfissional("profissional@teste.com", true);
+
+        mockMvc.perform(get("/dashboard")
+                        .with(httpBasic(
+                                "profissional@teste.com",
+                                "senha-profissional"
+                        )))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void profissionalInativoNaoPodeAutenticar() throws Exception {
+        configurarProfissional("inativo@teste.com", false);
+
+        mockMvc.perform(get("/dashboard")
+                        .with(httpBasic(
+                                "inativo@teste.com",
+                                "senha-profissional"
+                        )))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adminNaoPodeAlterarSemCsrf() throws Exception {
+        mockMvc.perform(patch(
+                        "/questions/" + UUID.randomUUID() + "/answer"
+                )
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        ))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"resposta\":\"Teste\"}"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(questionService);
+    }
+
+    @Test
+    void adminPodeAlterarComCsrf() throws Exception {
+        mockMvc.perform(patch(
+                        "/questions/" + UUID.randomUUID() + "/answer"
+                )
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        ))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"resposta\":\"Teste\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void visitantePodeObterTokenCsrf() throws Exception {
+        mockMvc.perform(get("/csrf"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.headerName").value("X-CSRF-TOKEN"));
+    }
+
+    private void configurarProfissional(
+            String email,
+            boolean ativo
+    ) {
+        Professional profissional = mock(Professional.class);
+
+        when(profissional.getEmail()).thenReturn(email);
+        when(profissional.getPassword())
+                .thenReturn(passwordEncoder.encode("senha-profissional"));
+        when(profissional.isActive()).thenReturn(ativo);
+
+        when(professionalRepository.findByEmailIgnoreCase(email))
+                .thenReturn(Optional.of(profissional));
+    }
+}
