@@ -49,6 +49,12 @@ public class ServiceController {
         return ResponseEntity.ok(services);
     }
 
+    @GetMapping("/{serviceId}")
+    public ResponseEntity<SalonService> buscarPorId(@PathVariable UUID serviceId) {
+        SalonService service = serviceManagementService.buscarPorId(serviceId);
+        return ResponseEntity.ok(service);
+    }
+
     @GetMapping("/{serviceId}/professionals")
     ResponseEntity<List<ProfessionalSummary>> findProfessionals(@PathVariable UUID serviceId) {
         if (!serviceRepository.existsById(serviceId)) {
@@ -62,4 +68,5 @@ public class ServiceController {
                 .toList();
         return ResponseEntity.ok(professionals);
     }
+
 }

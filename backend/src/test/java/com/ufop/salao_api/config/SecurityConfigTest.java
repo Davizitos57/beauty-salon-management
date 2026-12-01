@@ -72,103 +72,103 @@ class SecurityConfigTest {
     @MockitoBean
     private ServiceManagementService serviceManagementService;
 
-    @Test
-    void visitantePodeConsultarServicos() throws Exception {
-        when(serviceRepository.findAll()).thenReturn(List.of());
+        @Test
+        void visitantePodeConsultarServicos() throws Exception {
+                when(serviceRepository.findAll()).thenReturn(List.of());
 
-        mockMvc.perform(get("/services"))
-                .andExpect(status().isOk());
-    }
+                mockMvc.perform(get("/services"))
+                        .andExpect(status().isOk());
+        }
 
-    @Test
-    void visitanteNaoPodeAcessarDashboard() throws Exception {
-        mockMvc.perform(get("/dashboard"))
-                .andExpect(status().isUnauthorized());
+        @Test
+        void visitanteNaoPodeAcessarDashboard() throws Exception {
+                mockMvc.perform(get("/dashboard"))
+                        .andExpect(status().isUnauthorized());
 
-        verifyNoInteractions(dashboardService);
-    }
+                verifyNoInteractions(dashboardService);
+        }
 
-    @Test
-    void adminPodeAcessarDashboard() throws Exception {
-        mockMvc.perform(get("/dashboard")
-                        .with(httpBasic(
-                                "elisete",
-                                "senha-administrativa-segura-123"
-                        )))
-                .andExpect(status().isOk());
-    }
+        @Test
+        void adminPodeAcessarDashboard() throws Exception {
+                mockMvc.perform(get("/dashboard")
+                                .with(httpBasic(
+                                        "elisete",
+                                        "senha-administrativa-segura-123"
+                                )))
+                        .andExpect(status().isOk());
+        }
 
-    @Test
-    void adminComSenhaIncorretaNaoPodeAcessarDashboard()
-            throws Exception {
+        @Test
+        void adminComSenhaIncorretaNaoPodeAcessarDashboard()
+                throws Exception {
 
-        mockMvc.perform(get("/dashboard")
-                        .with(httpBasic("elisete", "senha-incorreta")))
-                .andExpect(status().isUnauthorized());
-    }
+                mockMvc.perform(get("/dashboard")
+                                .with(httpBasic("elisete", "senha-incorreta")))
+                        .andExpect(status().isUnauthorized());
+        }
 
-    @Test
-    void profissionalNaoPodeAcessarDashboard() throws Exception {
-        configurarProfissional("profissional@teste.com", true);
+        @Test
+        void profissionalNaoPodeAcessarDashboard() throws Exception {
+                configurarProfissional("profissional@teste.com", true);
 
-        mockMvc.perform(get("/dashboard")
-                        .with(httpBasic(
-                                "profissional@teste.com",
-                                "senha-profissional"
-                        )))
-                .andExpect(status().isForbidden());
-    }
+                mockMvc.perform(get("/dashboard")
+                                .with(httpBasic(
+                                        "profissional@teste.com",
+                                        "senha-profissional"
+                                )))
+                        .andExpect(status().isForbidden());
+        }
 
-    @Test
-    void profissionalInativoNaoPodeAutenticar() throws Exception {
-        configurarProfissional("inativo@teste.com", false);
+        @Test
+        void profissionalInativoNaoPodeAutenticar() throws Exception {
+                configurarProfissional("inativo@teste.com", false);
 
-        mockMvc.perform(get("/dashboard")
-                        .with(httpBasic(
-                                "inativo@teste.com",
-                                "senha-profissional"
-                        )))
-                .andExpect(status().isUnauthorized());
-    }
+                mockMvc.perform(get("/dashboard")
+                                .with(httpBasic(
+                                        "inativo@teste.com",
+                                        "senha-profissional"
+                                )))
+                        .andExpect(status().isUnauthorized());
+        }
 
-    @Test
-    void adminNaoPodeAlterarSemCsrf() throws Exception {
-        mockMvc.perform(patch(
-                        "/questions/" + UUID.randomUUID() + "/answer"
-                )
-                        .with(httpBasic(
-                                "elisete",
-                                "senha-administrativa-segura-123"
-                        ))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"resposta\":\"Teste\"}"))
-                .andExpect(status().isForbidden());
+        @Test
+        void adminNaoPodeAlterarSemCsrf() throws Exception {
+                mockMvc.perform(patch(
+                                "/questions/" + UUID.randomUUID() + "/answer"
+                        )
+                                .with(httpBasic(
+                                        "elisete",
+                                        "senha-administrativa-segura-123"
+                                ))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"resposta\":\"Teste\"}"))
+                        .andExpect(status().isForbidden());
 
-        verifyNoInteractions(questionService);
-    }
+                verifyNoInteractions(questionService);
+        }
 
-    @Test
-    void adminPodeAlterarComCsrf() throws Exception {
-        mockMvc.perform(patch(
-                        "/questions/" + UUID.randomUUID() + "/answer"
-                )
-                        .with(httpBasic(
-                                "elisete",
-                                "senha-administrativa-segura-123"
-                        ))
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"resposta\":\"Teste\"}"))
-                .andExpect(status().isOk());
-    }
+        @Test
+        void adminPodeAlterarComCsrf() throws Exception {
+                mockMvc.perform(patch(
+                                "/questions/" + UUID.randomUUID() + "/answer"
+                        )
+                                .with(httpBasic(
+                                        "elisete",
+                                        "senha-administrativa-segura-123"
+                                ))
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"resposta\":\"Teste\"}"))
+                        .andExpect(status().isOk());
+        }
 
-    @Test
-    void visitantePodeObterTokenCsrf() throws Exception {
-        mockMvc.perform(get("/csrf"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").isNotEmpty())
-                .andExpect(jsonPath("$.headerName").value("X-CSRF-TOKEN"));
-    }
+        @Test
+        void visitantePodeObterTokenCsrf() throws Exception {
+                mockMvc.perform(get("/csrf"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.token").isNotEmpty())
+                        .andExpect(jsonPath("$.headerName").value("X-CSRF-TOKEN"));
+        }
 
 
         @Test
@@ -268,15 +268,48 @@ class SecurityConfigTest {
         }
 
 
-    private void configurarProfissional(String email, boolean ativo) {
-        Professional profissional = mock(Professional.class);
+        @Test
+        void adminPodeConsultarServicoPorId() throws Exception {
+        UUID id = UUID.randomUUID();
 
-        when(profissional.getEmail()).thenReturn(email);
-        when(profissional.getPassword())
-                .thenReturn(passwordEncoder.encode("senha-profissional"));
-        when(profissional.isActive()).thenReturn(ativo);
+        SalonService salonService = new SalonService();
+        salonService.setId(id);
+        salonService.setName("Corte feminino");
 
-        when(professionalRepository.findByEmailIgnoreCase(email))
-                .thenReturn(Optional.of(profissional));
-    }
+        when(serviceManagementService.buscarPorId(id))
+                .thenReturn(salonService);
+
+        mockMvc.perform(get("/services/{id}", id)
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        )))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.name").value("Corte feminino"));
+
+        verify(serviceManagementService).buscarPorId(id);
+        }
+
+        @Test
+        void visitanteNaoPodeConsultarServicoPorId() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        mockMvc.perform(get("/services/{id}", id))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(serviceManagementService);
+        }
+
+        private void configurarProfissional(String email, boolean ativo) {
+                Professional profissional = mock(Professional.class);
+
+                when(profissional.getEmail()).thenReturn(email);
+                when(profissional.getPassword())
+                        .thenReturn(passwordEncoder.encode("senha-profissional"));
+                when(profissional.isActive()).thenReturn(ativo);
+
+                when(professionalRepository.findByEmailIgnoreCase(email))
+                        .thenReturn(Optional.of(profissional));
+        }
 }

@@ -7,6 +7,9 @@ import com.ufop.salao_api.repositories.ServiceRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.UUID;
+import com.ufop.salao_api.exception.RecursoNaoEncontradoException;
+
 @Service
 public class ServiceManagementService {
 
@@ -30,5 +33,11 @@ public class ServiceManagementService {
         service.setActive(true);
 
         return serviceRepository.save(service);
+    }
+
+    @Transactional(readOnly = true)
+    public SalonService buscarPorId(UUID id) {
+        return serviceRepository.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Serviço não encontrado"));
     }
 }

@@ -13,6 +13,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import java.util.UUID;
+import java.util.Optional;
+import com.ufop.salao_api.exception.RecursoNaoEncontradoException;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 class ServiceManagementServiceTest {
 
     private final ServiceRepository repository = mock(ServiceRepository.class);
@@ -77,4 +83,38 @@ class ServiceManagementServiceTest {
 
         verify(repository).save(resultado);
     }
+
+    @Test
+    void deveBuscarServicoPorId() {
+        UUID id = UUID.randomUUID();
+
+        SalonService salonService = new SalonService();
+        salonService.setId(id);
+        salonService.setName("Corte feminino");
+
+        when(repository.findById(id))
+                .thenReturn(Optional.of(salonService));
+
+        SalonService resultado = service.buscarPorId(id);
+
+        assertThat(resultado.getId()).isEqualTo(id);
+        assertThat(resultado.getName()).isEqualTo("Corte feminino");
+
+        verify(repository).findById(id);
+    }
+
+    @Test
+    void deveRejeitarConsultaDeServicoInexistente() {
+        UUID id = UUID.randomUUID();
+
+        when(repository.findById(id))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.buscarPorId(id))
+                .isInstanceOf(RecursoNaoEncontradoException.class)
+                .hasMessage("Serviço não encontrado");
+
+        verify(repository).findById(id);
+    }
+
 }
