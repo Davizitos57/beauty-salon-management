@@ -174,15 +174,15 @@ export default function ClientLayout({
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
                   </svg>
-                  Rua Maestro Adílio Quirino de Almeida, 1581 - João Monlevade, MG
+                  Areia Preta, Rua Maestro Adílio Quirino de Almeida, 1581 - João Monlevade, MG
                 </div>
               </div>
             </div>
             <div>
               <div className="font-semibold text-sm text-foreground mb-3">Horários</div>
               <div className="space-y-1 text-sm text-muted-foreground">
-                <div>Terça-Feira – Sábado: 8h às 18h</div>
-                <div>Domingo – Segunda-Feira: Fechado</div>
+                <div>Ter – Sab: 8h às 18h</div>
+                <div>Dom – Seg: Fechado</div>
               </div>
             </div>
           </div>
