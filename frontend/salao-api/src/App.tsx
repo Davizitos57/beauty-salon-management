@@ -1,10 +1,5 @@
 import { useState } from "react";
-import type {
-  AppView,
-  ClientView,
-  AdminView,
-  ClientQuestion
-} from "./types";
+import type {AppView, ClientView, AdminView, ClientQuestion} from "./types";
 import { APPOINTMENTS, CLIENT_QUESTIONS } from "./data";
 import ClientLayout from "./components/ClientLayout";
 import AdminLayout from "./components/AdminLayout";
@@ -20,6 +15,7 @@ import ClientQuestions from "./pages/admin/ClientQuestions";
 import Reviews from "./pages/admin/Reviews";
 import { useService } from "./hooks/useService.ts";
 import { Service } from "./interfaces/Service.ts";
+import { loginAdmin, getAdminSession, logoutAdmin} from './services/auth'
 
 const CLIENT_VIEWS: ClientView[] = ["home", "services", "booking", "questions"];
 
@@ -43,19 +39,45 @@ export default function App() {
     navigate("booking");
   };
 
-  const handleAdminLogin = (password: string): boolean => {
-    if (password === "admin123") {
-      setIsAdminLoggedIn(true);
-      navigate("admin-dashboard");
-      return true;
-    }
-    return false;
-  };
+  const handleAdminLogin = async (username: string, password: string): Promise<boolean> => {
+    let loginRealizado = false
 
-  const handleLogout = () => {
-    setIsAdminLoggedIn(false);
-    navigate("home");
-  };
+    try {
+      await loginAdmin(username, password)
+      loginRealizado = true
+
+      await getAdminSession()
+
+      setIsAdminLoggedIn(true)
+      navigate('admin-dashboard')
+
+      return true
+    }
+    catch {
+      if (loginRealizado) {
+        try {
+          await logoutAdmin()
+        }
+        catch {
+        }
+      }
+      return false
+    }
+  }
+
+  const handleLogout = async () => {
+    try {
+      await logoutAdmin()
+
+      setIsAdminLoggedIn(false)
+      navigate('home')
+    }
+    catch {
+      window.alert(
+        'Não foi possível encerrar a sessão. Tente novamente.'
+      )
+    }
+  }
 
   const handleAnswerQuestion = (id: string, answer: string) => {
     setQuestions((prev) =>

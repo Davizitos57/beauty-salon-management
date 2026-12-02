@@ -2,23 +2,37 @@ import { useState } from 'react'
 import { Button, Input } from '../../components/ui'
 
 interface LoginProps {
-  onLogin: (password: string) => boolean
+  onLogin: (username: string, password: string) => Promise<boolean>
   onBack: () => void
 }
 
 export default function Login({ onLogin, onBack }: LoginProps) {
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    if (loading) return
+
     setLoading(true)
     setError('')
-    await new Promise((r) => setTimeout(r, 600))
-    const ok = onLogin(password)
-    if (!ok) setError('Senha incorreta. Tente novamente.')
-    setLoading(false)
+
+    try {
+      const ok = await onLogin(username.trim(), password)
+      if (!ok) {
+        setError('Usuário ou senha inválidos, ou acesso não autorizado.')
+      }
+    }
+    catch {
+      setError('Não foi possível conectar ao servidor.')
+    }
+    finally {
+      setLoading(false)
+      setPassword('')
+    }
   }
 
   return (
@@ -53,12 +67,16 @@ export default function Login({ onLogin, onBack }: LoginProps) {
 
         <div className="bg-card border border-border rounded-2xl p-8 shadow-sm">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1">
-              <label className="text-sm font-medium text-foreground">Usuário</label>
-              <div className="h-10 px-3 rounded-lg border border-border bg-muted text-sm text-muted-foreground flex items-center select-none">
-                admin
-              </div>
-            </div>
+            <Input
+              label="Usuário"
+              placeholder="Usuário administrativo"
+              required
+              value={username}
+              onChange={(e) => {
+                setUsername(e.target.value)
+                setError('')
+              }}
+            />
             <Input
               label="Senha"
               type="password"

@@ -14,6 +14,7 @@ import com.ufop.salao_api.repositories.ServiceRepository;
 import com.ufop.salao_api.services.DashboardService;
 import com.ufop.salao_api.services.QuestionService;
 import com.ufop.salao_api.services.ServiceManagementService;
+import com.ufop.salao_api.controllers.AuthController;
 
 import java.math.BigDecimal;
 
@@ -29,10 +30,13 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
+
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.mock.web.MockHttpSession;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -41,12 +45,9 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest({DashboardController.class, ServiceController.class, QuestionController.class, CsrfController.class})
-@Import({SecurityConfig.class, AuthenticationConfig.class})
-@TestPropertySource(properties = {
-        "ADMIN_USERNAME=elisete",
-        "ADMIN_PASSWORD=senha-administrativa-segura-123"
-})
+@WebMvcTest({DashboardController.class, ServiceController.class, QuestionController.class, CsrfController.class, AuthController.class})
+@Import({SecurityConfig.class, AuthenticationConfig.class, CorsConfig.class})
+@TestPropertySource(properties = {"ADMIN_USERNAME=elisete", "ADMIN_PASSWORD=senha-administrativa-segura-123", "app.frontend-url=http://localhost:5174"})
 class SecurityConfigTest {
 
     @Autowired
@@ -597,6 +598,66 @@ class SecurityConfigTest {
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(serviceRepository);
+        }
+
+        @Test
+        void adminPodeAutenticarComSessao() throws Exception {
+        var resultado = mockMvc.perform(post("/auth/login")
+                        .with(csrf())
+                        .param("username", "elisete")
+                        .param("password", "senha-administrativa-segura-123"))
+                .andExpect(status().isNoContent())
+                .andReturn();
+
+        MockHttpSession sessao =
+                (MockHttpSession) resultado.getRequest().getSession(false);
+
+        assertNotNull(sessao);
+
+        mockMvc.perform(get("/auth/me").session(sessao))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("elisete"));
+        }
+
+        @Test
+        void senhaIncorretaNaoPermiteLogin() throws Exception {
+        mockMvc.perform(post("/auth/login")
+                        .with(csrf())
+                        .param("username", "elisete")
+                        .param("password", "senha-incorreta"))
+                .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void visitanteNaoPodeConsultarSessaoAdministrativa() throws Exception {
+        mockMvc.perform(get("/auth/me"))
+                .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void loginSemCsrfDeveSerBloqueado() throws Exception {
+        mockMvc.perform(post("/auth/login")
+                        .param("username", "elisete")
+                        .param("password", "senha-administrativa-segura-123"))
+                .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void loginAdminDevePermitirOrigemDoFrontend() throws Exception {
+        mockMvc.perform(post("/auth/login")
+                        .header("Origin", "http://localhost:5174")
+                        .with(csrf())
+                        .param("username", "elisete")
+                        .param("password", "senha-administrativa-segura-123"))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string(
+                        "Access-Control-Allow-Origin",
+                        "http://localhost:5174"
+                ))
+                .andExpect(header().string(
+                        "Access-Control-Allow-Credentials",
+                        "true"
+                ));
         }
 
 }
