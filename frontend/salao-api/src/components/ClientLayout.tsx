@@ -54,9 +54,7 @@ export default function ClientLayout({
                 key={view}
                 onClick={() => navigate(view)}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  currentView === view
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-foreground hover:bg-muted'
+                  currentView === view ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted'
                 }`}
               >
                 {label}
@@ -99,9 +97,7 @@ export default function ClientLayout({
                     setMenuOpen(false)
                   }}
                   className={`w-full text-left px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                    currentView === view
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-foreground hover:bg-muted'
+                    currentView === view ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted'
                   }`}
                 >
                   {label}
@@ -187,7 +183,7 @@ export default function ClientLayout({
             </div>
           </div>
           <div className="mt-8 pt-6 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3">
-            <p className="text-xs text-muted-foreground">© 2026 Elisete Cabeleireiros. Todos os direitos reservados.</p>
+            <p className="text-xs text-muted-foreground">© 2026 Elisete Cabeleireira. Todos os direitos reservados.</p>
             <button
               onClick={onAdminClick}
               className="text-xs text-muted-foreground hover:text-foreground transition-colors"
