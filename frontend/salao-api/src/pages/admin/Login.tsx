@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button, Input } from '../../components/ui'
+import { Eye, EyeOff } from 'lucide-react'
 
 interface LoginProps {
   onLogin: (username: string, password: string) => Promise<boolean>
@@ -7,6 +8,7 @@ interface LoginProps {
 }
 
 export default function Login({ onLogin, onBack }: LoginProps) {
+  const [showPassword, setShowPassword] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -76,19 +78,41 @@ export default function Login({ onLogin, onBack }: LoginProps) {
                 setError('')
               }}
             />
-            <Input
-              label="Senha"
-              type="password"
-              placeholder="••••••••"
-              required
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value)
-                setError('')
-              }}
-              error={error}
-              autoFocus
-            />
+            <div className="relative">
+              <Input
+                label="Senha"
+                type={showPassword ? 'text' : 'password'}
+                placeholder="••••••••"
+                required
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value)
+                  setError('')
+                }}
+                error={error}
+                autoFocus
+                className="pr-12"
+              />
+
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                title={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                aria-pressed={showPassword}
+                className="
+                  absolute right-3 top-[43px] -translate-y-1/2
+                  flex h-8 w-8 items-center justify-center
+                  rounded-md border-0 bg-transparent p-0 shadow-none
+                  text-muted-foreground transition-colors
+                  hover:text-foreground
+                  focus:outline-none
+                  focus-visible:outline-2 focus-visible:outline-primary
+                "
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
             <Button type="submit" size="lg" className="w-full mt-2" loading={loading}>
               Entrar
             </Button>
