@@ -28,3 +28,18 @@ export async function createService(payload: CreateServicePayload): Promise<Serv
 
   return response.data
 }
+
+export async function updateService(serviceId: string, payload: CreateServicePayload): Promise<Service> {
+  const csrf = await getCsrfToken()
+
+  const response = await api.put<Service>(
+    `/services/${serviceId}`,
+    payload,
+    {
+      headers: {
+        [csrf.headerName]: csrf.token,
+      },
+    }
+  )
+  return response.data
+}

@@ -4,7 +4,7 @@ import { BUSINESS_HOURS } from '../../data'
 import { Service } from '@/interfaces/Service'
 import { useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
-import { createService } from '@/services/salonServices'
+import { createService, updateService } from '@/services/salonServices'
 
 interface ManageServicesProps {
   services: Service[] | undefined
@@ -64,39 +64,51 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
   }
 
   const handleSave = async () => {
-    if (editingId) {
-      setSaveError('A edição será integrada na próxima etapa.')
+    if (!validate() || isSaving) return
+
+    const currentService = editingId ? services?.find((service) => service.id === editingId) : undefined
+
+    if (editingId && !currentService) {
+      setSaveError('Serviço não encontrado. Atualize a lista e tente novamente.')
       return
     }
-
-    if (!validate() || isSaving) return
 
     setIsSaving(true)
     setSaveError('')
 
     try {
-      await createService({
+      const payload = {
         name: form.name.trim(),
         description: form.description.trim(),
-        observations: '',
+        observations: currentService?.observations ?? '',
         price: Number(form.price),
         duration: Number(form.duration),
         category: form.category,
         popular: form.popular,
-      })
+      }
+
+      if (editingId) {
+        await updateService(editingId, payload)
+      }
+      else {
+        await createService(payload)
+      }
+
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ['services', 'admin'],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['service-data'],
+        }),
+      ])
 
       setShowForm(false)
       setEditingId(null)
       setForm(EMPTY_FORM)
       setErrors({})
+      setSaveError('')
 
-      void queryClient.invalidateQueries({
-        queryKey: ['services', 'admin'],
-      })
-
-      void queryClient.invalidateQueries({
-        queryKey: ['service-data'],
-      })
     }
     catch (error) {
       if (isAxiosError(error)) {
@@ -106,17 +118,19 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
           setSaveError('Dados inválidos. Verifique os campos do serviço.')
         }
         else if (status === 401 || status === 403) {
-          setSaveError('Não foi possível autorizar o cadastro. Verifique sua sessão administrativa.')
+          setSaveError('Não foi possível autorizar a operação. Verifique sua sessão.')
+        }
+        else if (status === 404) {
+          setSaveError('Serviço não encontrado no banco de dados.')
         }
         else {
-          setSaveError('Não foi possível cadastrar o serviço. Tente novamente.')
+          setSaveError('Não foi possível salvar o serviço. Tente novamente.')
         }
       }
       else {
-        setSaveError('Ocorreu um erro inesperado ao cadastrar o serviço.')
+        setSaveError('Ocorreu um erro inesperado ao salvar o serviço.')
       }
-
-      console.error('Erro ao cadastrar serviço:', error)
+      console.error('Erro ao salvar serviço:', error)
     }
     finally {
       setIsSaving(false)
