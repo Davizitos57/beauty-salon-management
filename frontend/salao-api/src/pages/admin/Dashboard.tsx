@@ -5,9 +5,7 @@ import { toFrontStatus } from '@/utils/appointmentStatus'
 
 interface DashboardProps {
   navigate: (view: AdminView) => void
-  /** Abre a Agenda (visão diária) no dia informado */
   onOpenSchedule: (date?: string) => void
-  /** Abre a Agenda no dia do atendimento, com o detalhe aberto */
   onSelectAppointment: (id: string, date?: string) => void
 }
 
@@ -67,7 +65,7 @@ export default function Dashboard({ navigate, onOpenSchedule, onSelectAppointmen
           Dashboard
         </h1>
         <p className="text-muted-foreground text-sm mt-0.5 capitalize">
-          {data ? formatReferenceDate(data.referenceDate) : '\u00a0'}
+          {data?.referenceDate ? formatReferenceDate(data.referenceDate) : '\u00a0'}
         </p>
       </div>
 

@@ -14,10 +14,7 @@ export async function getCsrfToken(): Promise<CsrfToken> {
   return response.data;
 }
 
-export async function loginAdmin(
-  username: string,
-  password: string
-): Promise<void> {
+export async function loginAdmin(username: string, password: string): Promise<void> {
   const csrf = await getCsrfToken();
 
   const credentials = new URLSearchParams({
@@ -37,7 +34,13 @@ export async function loginAdmin(
 
 export async function getAdminSession(): Promise<AdminSession> {
   const response = await api.get<AdminSession>("/auth/me");
-  return response.data;
+  const session = response.data;
+
+  if (!session || typeof session.username !== "string" || !session.username.trim()) {
+    throw new Error("Sessão administrativa inválida ou expirada");
+  }
+
+  return session;
 }
 
 export async function logoutAdmin(): Promise<void> {
