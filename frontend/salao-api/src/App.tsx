@@ -14,6 +14,7 @@ import ManageServices from "./pages/admin/ManageServices";
 import ClientQuestions from "./pages/admin/ClientQuestions";
 import Reviews from "./pages/admin/Reviews";
 import { useService } from "./hooks/useService.ts";
+import { useAdminServices } from './hooks/useAdminServices'
 import { Service } from "./interfaces/Service.ts";
 import { loginAdmin, getAdminSession, logoutAdmin} from './services/auth'
 
@@ -29,6 +30,8 @@ export default function App() {
 
   const { services } = useService([]);
   let popularServices: Service[] | undefined = [];
+
+  const {data: adminServices = [], isLoading: loadingAdminServices, isError: adminServicesError, refetch: refetchAdminServices} = useAdminServices(isAdminLoggedIn);
 
   popularServices = services.filter((s) => s.popular).slice(0, 3);
 
@@ -142,7 +145,34 @@ export default function App() {
           />
         )}
         {view === "admin-manage-services" && (
-          <ManageServices services={services} onUpdateServices={() => services} />
+          loadingAdminServices ? (
+            <p className="p-6 text-muted-foreground">
+              Carregando serviços...
+            </p>
+          ) : adminServicesError ? (
+            <div className="p-6">
+              <p className="text-destructive mb-3">
+                Não foi possível carregar os serviços.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => void refetchAdminServices()}
+                className="text-primary underline"
+              >
+                Tentar novamente
+              </button>
+            </div>
+          ) : (
+            <ManageServices
+              services={adminServices}
+              onUpdateServices={() => {
+                window.alert(
+                  'Esta operação ainda não foi integrada ao backend.'
+                )
+              }}
+            />
+          )
         )}
         {view === "admin-questions" && (
           <ClientQuestions
