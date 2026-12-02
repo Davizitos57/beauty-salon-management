@@ -1,0 +1,30 @@
+import type { Service } from '@/interfaces/Service'
+import api from './api'
+import { getCsrfToken } from './auth'
+
+export type CreateServicePayload = Pick<
+  Service,
+  | 'name'
+  | 'description'
+  | 'observations'
+  | 'price'
+  | 'duration'
+  | 'category'
+  | 'popular'
+>
+
+export async function createService(payload: CreateServicePayload): Promise<Service> {
+  const csrf = await getCsrfToken()
+
+  const response = await api.post<Service>(
+    '/services',
+    payload,
+    {
+      headers: {
+        [csrf.headerName]: csrf.token,
+      },
+    }
+  )
+
+  return response.data
+}

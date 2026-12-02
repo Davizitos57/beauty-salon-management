@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { Button, Input, Textarea, Badge } from '../../components/ui'
 import { BUSINESS_HOURS } from '../../data'
 import { Service } from '@/interfaces/Service'
+import { useQueryClient } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
+import { createService } from '@/services/salonServices'
 
 interface ManageServicesProps {
   services: Service[] | undefined
@@ -41,56 +44,83 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [hours, setHours] = useState(BUSINESS_HOURS)
   const [hoursSaved, setHoursSaved] = useState(false)
+  const queryClient = useQueryClient()
+  const [isSaving, setIsSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   const validate = () => {
     const errs: Record<string, string> = {}
+    const price = Number(form.price)
+    const duration = Number(form.duration)
     if (!form.name.trim()) errs.name = 'Nome é obrigatório'
-    if (!form.price || isNaN(Number(form.price)) || Number(form.price) <= 0)
-      errs.price = 'Preço inválido'
-    if (!form.duration || isNaN(Number(form.duration)) || Number(form.duration) <= 0)
-      errs.duration = 'Duração inválida'
+    if (!form.price.trim() || !Number.isFinite(price) || price <= 0 || !/^\d+(\.\d{1,2})?$/.test(form.price.trim())) {
+      errs.price = 'Informe um preço válido com até duas casas decimais'
+    }
+    if (!form.duration.trim() || !Number.isInteger(duration) || duration <= 0) {
+      errs.duration = 'Informe uma duração inteira maior que zero'
+    }
     setErrors(errs)
     return Object.keys(errs).length === 0
   }
 
-  const handleSave = () => {
-    if (!validate()) return
+  const handleSave = async () => {
     if (editingId) {
-      onUpdateServices(
-        (services ?? []).map((s) =>
-          s.id === editingId
-            ? {
-                ...s,
-                name: form.name,
-                description: form.description,
-                price: Number(form.price),
-                duration: Number(form.duration),
-                category: form.category,
-                popular: form.popular,
-              }
-            : s
-        )
-      )
-    } else {
-      onUpdateServices([
-        ...(services ?? []),
-        {
-          id: `s${Date.now()}`,
-          name: form.name,
-          description: form.description,
-          observations: '',
-          price: Number(form.price),
-          duration: Number(form.duration),
-          category: form.category,
-          popular: form.popular,
-          active: true,
-        },
-      ])
+      setSaveError('A edição será integrada na próxima etapa.')
+      return
     }
-    setShowForm(false)
-    setEditingId(null)
-    setForm(EMPTY_FORM)
-    setErrors({})
+
+    if (!validate() || isSaving) return
+
+    setIsSaving(true)
+    setSaveError('')
+
+    try {
+      await createService({
+        name: form.name.trim(),
+        description: form.description.trim(),
+        observations: '',
+        price: Number(form.price),
+        duration: Number(form.duration),
+        category: form.category,
+        popular: form.popular,
+      })
+
+      setShowForm(false)
+      setEditingId(null)
+      setForm(EMPTY_FORM)
+      setErrors({})
+
+      void queryClient.invalidateQueries({
+        queryKey: ['services', 'admin'],
+      })
+
+      void queryClient.invalidateQueries({
+        queryKey: ['service-data'],
+      })
+    }
+    catch (error) {
+      if (isAxiosError(error)) {
+        const status = error.response?.status
+
+        if (status === 400) {
+          setSaveError('Dados inválidos. Verifique os campos do serviço.')
+        }
+        else if (status === 401 || status === 403) {
+          setSaveError('Não foi possível autorizar o cadastro. Verifique sua sessão administrativa.')
+        }
+        else {
+          setSaveError('Não foi possível cadastrar o serviço. Tente novamente.')
+        }
+      }
+      else {
+        setSaveError('Ocorreu um erro inesperado ao cadastrar o serviço.')
+      }
+
+      console.error('Erro ao cadastrar serviço:', error)
+    }
+    finally {
+      setIsSaving(false)
+    }
   }
 
   const handleEdit = (s: Service) => {
@@ -105,6 +135,7 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
     setEditingId(s.id)
     setShowForm(true)
     setErrors({})
+    setSaveError('')
   }
 
   const handleDelete = (id: string) => {
@@ -159,6 +190,7 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
                   setEditingId(null)
                   setForm(EMPTY_FORM)
                   setErrors({})
+                  setSaveError('')
                 }}
               >
                 + Novo Serviço
@@ -248,9 +280,18 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
                   </label>
                 </div>
               </div>
+              {saveError && (
+                <p
+                  role="alert"
+                  className="mt-4 text-sm text-destructive"
+                >
+                  {saveError}
+                </p>
+              )}
               <div className="flex gap-3 mt-5 pt-4 border-t border-border">
-                <Button onClick={handleSave}>
-                  {editingId ? 'Salvar alterações' : 'Adicionar serviço'}
+                <Button
+                  onClick={() => void handleSave()}
+                  disabled={isSaving} > {isSaving ? 'Salvando...' : editingId ? 'Salvar alterações' : 'Adicionar serviço'}
                 </Button>
                 <Button
                   variant="outline"
@@ -259,6 +300,7 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
                     setEditingId(null)
                     setForm(EMPTY_FORM)
                     setErrors({})
+                    setSaveError('')
                   }}
                 >
                   Cancelar
