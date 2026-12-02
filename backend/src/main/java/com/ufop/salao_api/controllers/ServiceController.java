@@ -15,22 +15,52 @@ import com.ufop.salao_api.entities.SalonService;
 import com.ufop.salao_api.exception.RecursoNaoEncontradoException;
 import com.ufop.salao_api.repositories.ProfessionalServiceRepository;
 import com.ufop.salao_api.repositories.ServiceRepository;
+import com.ufop.salao_api.controllers.payloads.service.ServiceRequest;
+import com.ufop.salao_api.controllers.payloads.service.ServiceStatusRequest;
+import com.ufop.salao_api.services.ServiceManagementService;
 
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 @RestController
 @RequestMapping("/services")
 public class ServiceController {
     private final ServiceRepository serviceRepository;
     private final ProfessionalServiceRepository professionalServiceRepository;
+    private final ServiceManagementService serviceManagementService;
 
-    public ServiceController(ServiceRepository serviceRepository, ProfessionalServiceRepository professionalServiceRepository) {
+    public ServiceController(ServiceRepository serviceRepository, ProfessionalServiceRepository professionalServiceRepository,
+        ServiceManagementService serviceManagementService) {
         this.serviceRepository = serviceRepository;
         this.professionalServiceRepository = professionalServiceRepository;
+        this.serviceManagementService = serviceManagementService;
+    }
+
+    @PostMapping
+    public ResponseEntity<SalonService> criar(@Valid @RequestBody ServiceRequest request) {
+        SalonService service = serviceManagementService.criar(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(service);
     }
 
     @GetMapping
-    ResponseEntity<List<SalonService>> findAllService() {
+    public ResponseEntity<List<SalonService>> listarServicosAtivos() {
+        List<SalonService> services = serviceRepository.findByActiveTrue();
+        return ResponseEntity.ok(services);
+    }
+
+    @GetMapping("/admin")
+    public ResponseEntity<List<SalonService>> listarTodosServicos() {
         List<SalonService> services = serviceRepository.findAll();
         return ResponseEntity.ok(services);
+    }
+
+    @GetMapping("/{serviceId}")
+    public ResponseEntity<SalonService> buscarPorId(@PathVariable UUID serviceId) {
+        SalonService service = serviceManagementService.buscarPorId(serviceId);
+        return ResponseEntity.ok(service);
     }
 
     @GetMapping("/{serviceId}/professionals")
@@ -45,5 +75,17 @@ public class ServiceController {
                 .map(p -> new ProfessionalSummary(p.getId(), p.getName()))
                 .toList();
         return ResponseEntity.ok(professionals);
+    }
+
+    @PutMapping("/{serviceId}")
+    public ResponseEntity<SalonService> atualizar(@PathVariable UUID serviceId, @Valid @RequestBody ServiceRequest request) {
+        SalonService service = serviceManagementService.atualizar(serviceId, request);
+        return ResponseEntity.ok(service);
+    }
+
+    @PatchMapping("/{serviceId}/status")
+    public ResponseEntity<SalonService> alterarStatus(@PathVariable UUID serviceId, @Valid @RequestBody ServiceStatusRequest request) {
+        SalonService service = serviceManagementService.alterarStatus(serviceId, request.active());
+        return ResponseEntity.ok(service);
     }
 }
