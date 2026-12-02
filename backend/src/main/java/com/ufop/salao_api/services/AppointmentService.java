@@ -151,7 +151,14 @@ public class AppointmentService {
 
     @Transactional(readOnly = true)
     public AvailabilityResponse getAvailableTimes(UUID serviceId, LocalDate date, UUID professionalId) {
-        SalonService service = serviceRepository.findById(serviceId).orElseThrow(() -> new RuntimeException("Service not found"));
+        SalonService service = serviceRepository.findById(serviceId).orElseThrow(() -> new RecursoNaoEncontradoException("Serviço não encontrado"));
+
+        if (!service.isActive()) {
+            throw new IllegalArgumentException("Serviço inativo");
+        }
+        if (service.getDuration() == null || service.getDuration() <= 0) {
+            throw new IllegalArgumentException("Duração do serviço inválida");
+        }
 
         int durationMinutes = service.getDuration();
         DayOfWeek dayOfWeek = date.getDayOfWeek();

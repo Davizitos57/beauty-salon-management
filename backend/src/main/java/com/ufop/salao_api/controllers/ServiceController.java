@@ -16,6 +16,7 @@ import com.ufop.salao_api.exception.RecursoNaoEncontradoException;
 import com.ufop.salao_api.repositories.ProfessionalServiceRepository;
 import com.ufop.salao_api.repositories.ServiceRepository;
 import com.ufop.salao_api.controllers.payloads.service.ServiceRequest;
+import com.ufop.salao_api.controllers.payloads.service.ServiceStatusRequest;
 import com.ufop.salao_api.services.ServiceManagementService;
 
 import jakarta.validation.Valid;
@@ -23,7 +24,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PutMapping;
-
+import org.springframework.web.bind.annotation.PatchMapping;
 @RestController
 @RequestMapping("/services")
 public class ServiceController {
@@ -45,7 +46,13 @@ public class ServiceController {
     }
 
     @GetMapping
-    ResponseEntity<List<SalonService>> findAllService() {
+    public ResponseEntity<List<SalonService>> listarServicosAtivos() {
+        List<SalonService> services = serviceRepository.findByActiveTrue();
+        return ResponseEntity.ok(services);
+    }
+
+    @GetMapping("/admin")
+    public ResponseEntity<List<SalonService>> listarTodosServicos() {
         List<SalonService> services = serviceRepository.findAll();
         return ResponseEntity.ok(services);
     }
@@ -73,6 +80,12 @@ public class ServiceController {
     @PutMapping("/{serviceId}")
     public ResponseEntity<SalonService> atualizar(@PathVariable UUID serviceId, @Valid @RequestBody ServiceRequest request) {
         SalonService service = serviceManagementService.atualizar(serviceId, request);
+        return ResponseEntity.ok(service);
+    }
+
+    @PatchMapping("/{serviceId}/status")
+    public ResponseEntity<SalonService> alterarStatus(@PathVariable UUID serviceId, @Valid @RequestBody ServiceStatusRequest request) {
+        SalonService service = serviceManagementService.alterarStatus(serviceId, request.active());
         return ResponseEntity.ok(service);
     }
 }

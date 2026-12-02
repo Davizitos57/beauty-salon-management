@@ -75,7 +75,7 @@ class SecurityConfigTest {
 
         @Test
         void visitantePodeConsultarServicos() throws Exception {
-                when(serviceRepository.findAll()).thenReturn(List.of());
+                when(serviceRepository.findByActiveTrue()).thenReturn(List.of());
 
                 mockMvc.perform(get("/services"))
                         .andExpect(status().isOk());
@@ -422,6 +422,181 @@ class SecurityConfigTest {
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(serviceManagementService);
+        }
+
+        @Test
+        void adminPodeDesativarServico() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        SalonService service = new SalonService();
+        service.setId(id);
+        service.setName("Corte feminino");
+        service.setActive(false);
+
+        when(serviceManagementService.alterarStatus(id, false))
+                .thenReturn(service);
+
+        mockMvc.perform(patch("/services/{id}/status", id)
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        ))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "active": false
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.active").value(false));
+
+        verify(serviceManagementService).alterarStatus(id, false);
+        }
+
+        @Test
+        void adminPodeReativarServico() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        SalonService service = new SalonService();
+        service.setId(id);
+        service.setName("Corte feminino");
+        service.setActive(true);
+
+        when(serviceManagementService.alterarStatus(id, true))
+                .thenReturn(service);
+
+        mockMvc.perform(patch("/services/{id}/status", id)
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        ))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "active": true
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true));
+
+        verify(serviceManagementService).alterarStatus(id, true);
+        }
+
+        @Test
+        void adminNaoPodeAlterarStatusSemInformarActive() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        mockMvc.perform(patch("/services/{id}/status", id)
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        ))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(serviceManagementService);
+        }
+
+        @Test
+        void visitanteNaoPodeAlterarStatus() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        mockMvc.perform(patch("/services/{id}/status", id)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "active": false
+                                }
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(serviceManagementService);
+        }
+
+        @Test
+        void adminNaoPodeAlterarStatusSemCsrf() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        mockMvc.perform(patch("/services/{id}/status", id)
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        ))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                "active": false
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(serviceManagementService);
+        }
+
+        @Test
+        void catalogoPublicoDeveMostrarSomenteServicosAtivos()
+                throws Exception {
+
+        SalonService ativo = new SalonService();
+        ativo.setName("Corte feminino");
+        ativo.setActive(true);
+
+        when(serviceRepository.findByActiveTrue())
+                .thenReturn(List.of(ativo));
+
+        mockMvc.perform(get("/services"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name")
+                        .value("Corte feminino"))
+                .andExpect(jsonPath("$[0].active").value(true));
+
+        verify(serviceRepository).findByActiveTrue();
+        verify(serviceRepository, never()).findAll();
+        }
+
+        @Test
+        void adminPodeListarServicosAtivosEInativos()
+                throws Exception {
+
+        SalonService ativo = new SalonService();
+        ativo.setName("Corte feminino");
+        ativo.setActive(true);
+
+        SalonService inativo = new SalonService();
+        inativo.setName("Manicure");
+        inativo.setActive(false);
+
+        when(serviceRepository.findAll())
+                .thenReturn(List.of(ativo, inativo));
+
+        mockMvc.perform(get("/services/admin")
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        )))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].active").value(true))
+                .andExpect(jsonPath("$[1].active").value(false));
+
+        verify(serviceRepository).findAll();
+        }
+
+        @Test
+        void visitanteNaoPodeListarTodosOsServicos()
+                throws Exception {
+
+        mockMvc.perform(get("/services/admin"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(serviceRepository);
         }
 
 }

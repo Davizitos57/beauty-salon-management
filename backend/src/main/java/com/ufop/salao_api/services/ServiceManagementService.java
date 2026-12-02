@@ -55,4 +55,11 @@ public class ServiceManagementService {
 
         return serviceRepository.save(service);
     }
+
+    @Transactional
+    public SalonService alterarStatus(UUID id, boolean ativo) {
+        SalonService service = buscarPorId(id);
+        service.setActive(ativo);
+        return serviceRepository.save(service);
+    }
 }

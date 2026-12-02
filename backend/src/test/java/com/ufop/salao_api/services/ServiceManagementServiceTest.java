@@ -176,4 +176,52 @@ class ServiceManagementServiceTest {
         verify(repository, never()).save(any(SalonService.class));
     }
 
+    @Test
+    void deveDesativarServicoSemExcluirDados() {
+        UUID id = UUID.randomUUID();
+
+        SalonService existente = new SalonService();
+        existente.setId(id);
+        existente.setName("Corte feminino");
+        existente.setActive(true);
+
+        when(repository.findById(id))
+                .thenReturn(Optional.of(existente));
+
+        when(repository.save(existente))
+                .thenReturn(existente);
+
+        SalonService resultado = service.alterarStatus(id, false);
+
+        assertThat(resultado.isActive()).isFalse();
+        assertThat(resultado.getId()).isEqualTo(id);
+        assertThat(resultado.getName()).isEqualTo("Corte feminino");
+
+        verify(repository).save(existente);
+        verify(repository, never()).delete(any(SalonService.class));
+    }
+
+    @Test
+    void deveReativarServico() {
+        UUID id = UUID.randomUUID();
+
+        SalonService existente = new SalonService();
+        existente.setId(id);
+        existente.setName("Manicure");
+        existente.setActive(false);
+
+        when(repository.findById(id))
+                .thenReturn(Optional.of(existente));
+
+        when(repository.save(existente))
+                .thenReturn(existente);
+
+        SalonService resultado = service.alterarStatus(id, true);
+
+        assertThat(resultado.isActive()).isTrue();
+        assertThat(resultado.getId()).isEqualTo(id);
+
+        verify(repository).save(existente);
+    }
+
 }
