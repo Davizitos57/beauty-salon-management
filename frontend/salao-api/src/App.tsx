@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from 'react'
 import type {AppView, ClientView, AdminView, ClientQuestion} from "./types";
 import { APPOINTMENTS, CLIENT_QUESTIONS } from "./data";
 import ClientLayout from "./components/ClientLayout";
@@ -19,14 +19,48 @@ import { Service } from "./interfaces/Service.ts";
 import { loginAdmin, getAdminSession, logoutAdmin} from './services/auth'
 
 const CLIENT_VIEWS: ClientView[] = ["home", "services", "booking", "questions"];
+const ADMIN_VIEWS: AdminView[] = ['admin-dashboard', 'admin-schedule', 'admin-manage-services', 'admin-questions', 'admin-reviews']
+
+const ADMIN_VIEW_KEY = 'salao-admin-view'
 
 export default function App() {
-  const [view, setView] = useState<AppView>("home");
+  const [view, setView] = useState<AppView>(() => {
+    const savedView = sessionStorage.getItem(ADMIN_VIEW_KEY)
+    if (savedView && ADMIN_VIEWS.includes(savedView as AdminView)) {
+      return savedView as AdminView
+    }
+    return 'home'
+  })
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
+  const [restoringSession, setRestoringSession] = useState(true)
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [questions, setQuestions] = useState<ClientQuestion[]>(CLIENT_QUESTIONS);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
   const [scheduleDate, setScheduleDate] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    let mounted = true
+
+    getAdminSession()
+      .then(() => {
+        if (!mounted) return
+
+        setIsAdminLoggedIn(true)
+      })
+      .catch(() => {
+        if (!mounted) return
+        setIsAdminLoggedIn(false)
+        sessionStorage.removeItem(ADMIN_VIEW_KEY)
+      })
+      .finally(() => {
+        if (mounted) {
+          setRestoringSession(false)
+        }
+      })
+    return () => {
+      mounted = false
+    }
+  }, [])
 
   const { services } = useService([]);
   let popularServices: Service[] | undefined = [];
@@ -35,7 +69,17 @@ export default function App() {
 
   popularServices = services.filter((s) => s.popular).slice(0, 3);
 
-  const navigate = (v: AppView) => setView(v);
+  const navigate = (v: AppView) => {
+    const nextView: AppView = v === 'admin-login' && isAdminLoggedIn ? 'admin-dashboard' : v
+    setView(nextView)
+
+    if (ADMIN_VIEWS.includes(nextView as AdminView)) {
+      sessionStorage.setItem(ADMIN_VIEW_KEY, nextView)
+    }
+    else {
+      sessionStorage.removeItem(ADMIN_VIEW_KEY)
+    }
+  }
 
   const handleServiceSelect = (service: Service) => {
     setSelectedService(service);
@@ -100,12 +144,20 @@ export default function App() {
 
   const isClientView = CLIENT_VIEWS.includes(view as ClientView);
 
-  // Admin login page (standalone)
+  if (restoringSession && !isClientView) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-muted-foreground">
+          Restaurando sessão...
+        </p>
+      </div>
+    )
+  }
+
   if (view === "admin-login") {
     return <Login onLogin={handleAdminLogin} onBack={() => navigate("home")} />;
   }
 
-  // Admin area
   if (!isClientView) {
     if (!isAdminLoggedIn) {
       return (
@@ -185,7 +237,6 @@ export default function App() {
     );
   }
 
-  // Client area
   return (
     <ClientLayout
       currentView={view as ClientView}
