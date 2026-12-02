@@ -50,7 +50,7 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
     if (!validate()) return
     if (editingId) {
       onUpdateServices(
-        services.map((s) =>
+        (services ?? []).map((s) =>
           s.id === editingId
             ? {
                 ...s,
@@ -66,7 +66,7 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
       )
     } else {
       onUpdateServices([
-        ...services,
+        ...(services ?? []),
         {
           id: `s${Date.now()}`,
           name: form.name,
@@ -102,7 +102,7 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
 
   const handleDelete = (id: string) => {
     if (window.confirm('Remover este serviço do catálogo?')) {
-      onUpdateServices(services.filter((s) => s.id !== id))
+      onUpdateServices((services ?? []).filter((s) => s.id !== id))
     }
   }
 
@@ -144,7 +144,7 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
         <div>
           <div className="flex items-center justify-between mb-4">
             <div className="text-sm text-muted-foreground">
-              {services.length} serviços cadastrados
+              {(services ?? []).length} serviços cadastrados
             </div>
             {!showForm && (
               <Button
@@ -262,7 +262,7 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
           )}
 
           <div className="space-y-2">
-            {services.map((service) => (
+            {(services ?? []).map((service) => (
               <div
                 key={service.id}
                 className="bg-card border border-border rounded-xl p-4 flex items-center gap-4 hover:shadow-sm transition-shadow"

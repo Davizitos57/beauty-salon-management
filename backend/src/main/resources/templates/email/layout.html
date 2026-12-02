@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<!--
+  Layout base dos e-mails do Salão da Elisete.
+  Regras para compatibilidade com clientes de e-mail (Gmail, Outlook, Apple Mail):
+  layout em <table>, CSS inline, largura máxima de 600px, fontes com fallback
+  (Gmail ignora web fonts: Playfair Display -> Georgia, Outfit -> Arial).
+  Paleta: igual ao frontend (src/index.css).
+-->
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org" th:fragment="layout(preheader, content)">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="x-apple-disable-message-reformatting">
+    <meta name="color-scheme" content="light only">
+    <meta name="supported-color-schemes" content="light only">
+    <title>Salão da Elisete</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&amp;family=Outfit:wght@400;500;600&amp;display=swap" rel="stylesheet">
+    <style>
+        @media only screen and (max-width: 620px) {
+            .container { width: 100% !important; }
+            .px { padding-left: 24px !important; padding-right: 24px !important; }
+            .title { font-size: 28px !important; }
+            .btn-table { width: 100% !important; margin-right: 0 !important; }
+            .btn-table a { display: block !important; }
+        }
+    </style>
+</head>
+<body style="margin:0; padding:0; background-color:#F7F9F2; -webkit-text-size-adjust:100%;">
+
+<!-- Texto de pré-visualização exibido na caixa de entrada -->
+<div style="display:none; max-height:0; overflow:hidden; opacity:0; mso-hide:all;" th:text="${preheader}"></div>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F7F9F2" style="background-color:#F7F9F2;">
+    <tr>
+        <td align="center" style="padding:32px 12px;">
+
+            <table role="presentation" class="container" width="600" cellpadding="0" cellspacing="0" border="0"
+                   style="width:600px; max-width:600px;">
+
+                <!-- Card -->
+                <tr>
+                    <td style="background-color:#FFFFFF; border:1px solid #D8E3BF; border-radius:14px; overflow:hidden;">
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+
+                            <!-- Cabeçalho (como a barra de navegação do site) -->
+                            <tr>
+                                <td class="px" style="padding:20px 40px; border-bottom:1px solid #D8E3BF;">
+                                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                                        <tr>
+                                            <td style="padding-right:12px; vertical-align:middle;">
+                                                <img th:src="${logoCid}" src="cid:logo" width="40" height="40" alt="Elisete"
+                                                     style="display:block; width:40px; height:40px; border:0; border-radius:8px;">
+                                            </td>
+                                            <td style="vertical-align:middle;">
+                                                <div style="font-family:'Playfair Display', Georgia, 'Times New Roman', serif; font-size:22px; line-height:1; font-weight:600; color:#4C5F1D;">Elisete</div>
+                                                <div style="padding-top:4px; font-family:'Outfit', 'Segoe UI', Helvetica, Arial, sans-serif; font-size:10px; line-height:1; letter-spacing:3px; color:#5F7426;">CABELEIREIROS</div>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </td>
+                            </tr>
+
+                            <!-- Conteúdo específico de cada e-mail -->
+                            <tr>
+                                <td class="px" style="padding:36px 40px 32px 40px; font-family:'Outfit', 'Segoe UI', Helvetica, Arial, sans-serif; color:#202718;">
+                                    <th:block th:replace="${content}"></th:block>
+                                </td>
+                            </tr>
+
+                            <!-- Assinatura -->
+                            <tr>
+                                <td class="px" style="padding:24px 40px; background-color:#F7F9F2; border-top:1px solid #D8E3BF; font-family:'Outfit', 'Segoe UI', Helvetica, Arial, sans-serif;">
+                                    <p style="margin:0; font-size:15px; line-height:22px; color:#202718;">Agradecemos pela preferência!</p>
+                                    <p style="margin:2px 0 0 0; font-size:15px; line-height:22px; font-weight:600; color:#4C5F1D;">Equipe Salão da Elisete</p>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <!-- Rodapé -->
+                <tr>
+                    <td align="center" style="padding:20px 24px 0 24px; font-family:'Outfit', 'Segoe UI', Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#7A8470;">
+                        Este é um e-mail automático, não é necessário respondê-lo.<br>
+                        Elisete Cabeleireiros · Beleza que realça você
+                    </td>
+                </tr>
+            </table>
+
+        </td>
+    </tr>
+</table>
+</body>
+</html>
+
+<!-- Fragmento reutilizável: selo (pill) no topo do conteúdo -->
+<table th:fragment="pill(label)" role="presentation" cellpadding="0" cellspacing="0" border="0">
+    <tr>
+        <td style="background-color:#EFF3E2; border-radius:999px; padding:7px 14px; font-family:'Outfit', 'Segoe UI', Helvetica, Arial, sans-serif; font-size:12px; line-height:14px; font-weight:600; color:#4C5F1D;">
+            <span style="color:#5F7426;">&#9679;</span>&nbsp;&nbsp;<span th:text="${label}">Selo</span>
+        </td>
+    </tr>
+</table>
+
+<!-- Fragmento reutilizável: quadro com os dados do agendamento -->
+<table th:fragment="details" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+       style="background-color:#F7F9F2; border:1px solid #D8E3BF; border-radius:12px;">
+    <tr>
+        <td style="padding:20px 24px 16px 24px; border-bottom:1px solid #D8E3BF;">
+            <div style="font-size:11px; line-height:14px; letter-spacing:1.5px; text-transform:uppercase; color:#6B7560;">Código da reserva</div>
+            <div style="padding-top:6px; font-family:'Courier New', Courier, monospace; font-size:22px; line-height:26px; font-weight:700; letter-spacing:2px; color:#4C5F1D;"
+                 th:text="${reservationCode}">AGD-XXXXXX</div>
+        </td>
+    </tr>
+    <tr>
+        <td style="padding:8px 24px 16px 24px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                   style="font-family:'Outfit', 'Segoe UI', Helvetica, Arial, sans-serif; font-size:15px; line-height:22px;">
+                <tr>
+                    <td width="110" style="padding:8px 0; color:#6B7560; vertical-align:top;">Data</td>
+                    <td style="padding:8px 0; color:#202718; font-weight:600;">
+                        <span th:text="${date}">01/01/2026</span>
+                        <span style="font-weight:400; color:#6B7560;" th:text="'(' + ${weekday} + ')'">(quinta-feira)</span>
+                    </td>
+                </tr>
+                <!-- Um bloco por serviço reservado -->
+                <th:block th:each="item, it : ${items}">
+                    <tr>
+                        <td colspan="2" style="padding:12px 0 0 0;" th:style="${it.first} ? 'padding:12px 0 0 0;' : 'padding:12px 0 0 0; border-top:1px dashed #D8E3BF;'"></td>
+                    </tr>
+                    <tr>
+                        <td width="110" style="padding:4px 0; color:#6B7560; vertical-align:top;"
+                            th:text="${items.size() > 1} ? 'Serviço ' + ${it.count} : 'Serviço'">Serviço</td>
+                        <td style="padding:4px 0; color:#202718; font-weight:600;" th:text="${item.serviceName}">Serviço</td>
+                    </tr>
+                    <tr>
+                        <td width="110" style="padding:4px 0; color:#6B7560; vertical-align:top;">Profissional</td>
+                        <td style="padding:4px 0; color:#202718; font-weight:600;" th:text="${item.professionalName}">Profissional</td>
+                    </tr>
+                    <tr>
+                        <td width="110" style="padding:4px 0; color:#6B7560; vertical-align:top;">Horário</td>
+                        <td style="padding:4px 0; color:#202718; font-weight:600;" th:text="${item.timeRange}">14:00 às 15:00</td>
+                    </tr>
+                </th:block>
+            </table>
+        </td>
+    </tr>
+</table>

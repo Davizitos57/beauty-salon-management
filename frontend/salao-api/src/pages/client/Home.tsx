@@ -164,7 +164,7 @@ export default function Home({ navigate, onServiceSelect, popularServices }: Hom
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-            {popularServices.map((service) => (
+            {(popularServices ?? []).map((service) => (
               <div
                 key={service.id}
                 className="bg-card border border-border rounded-xl p-6 hover:shadow-md transition-shadow group"

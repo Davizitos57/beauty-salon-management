@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email/layout :: layout(preheader=${'Conte como foi seu atendimento no Salão da Elisete'}, content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+
+    <table th:replace="~{email/layout :: pill('Avalie seu atendimento')}"></table>
+
+    <h1 class="title" style="margin:20px 0 12px 0; font-family:'Playfair Display', Georgia, 'Times New Roman', serif; font-size:34px; line-height:40px; font-weight:600; color:#202718;">
+        Como foi o seu <span style="color:#5F7426;">atendimento</span>?
+    </h1>
+
+    <p style="margin:0 0 24px 0; font-size:16px; line-height:26px; color:#5F6B52;">
+        Olá, <strong style="color:#202718;" th:text="${clientName}">Cliente</strong>! Foi um prazer receber você no
+        Salão da Elisete. Sua opinião sobre o atendimento abaixo nos ajuda a melhorar sempre.
+    </p>
+
+    <table th:replace="~{email/layout :: details}"></table>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:28px;">
+        <tr>
+            <td>
+                <table role="presentation" class="btn-table" align="left" cellpadding="0" cellspacing="0" border="0" style="margin:0 12px 12px 0;">
+                    <tr>
+                        <td align="center" bgcolor="#4C5F1D" style="background-color:#4C5F1D; border-radius:8px;">
+                            <a th:href="${reviewUrl}" href="#" target="_blank"
+                               style="display:inline-block; padding:15px 28px; font-family:'Outfit', 'Segoe UI', Helvetica, Arial, sans-serif; font-size:16px; line-height:18px; font-weight:600; color:#FFFFFF; text-decoration:none; border-radius:8px;">
+                                Avaliar atendimento
+                            </a>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+
+    <p style="margin:12px 0 0 0; font-size:13px; line-height:20px; color:#6B7560;">
+        Leva menos de um minuto. O link fica disponível por 30 dias.
+    </p>
+
+</th:block>
+</body>
+</html>
