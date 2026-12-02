@@ -33,9 +33,7 @@ export default function Services({ services, onSelect }: ServicesProps) {
               key={cat}
               onClick={() => setActiveCategory(cat)}
               className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
-                activeCategory === cat
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground hover:bg-secondary hover:text-foreground'
+                activeCategory === cat ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-secondary hover:text-foreground'
               }`}
             >
               {translatedCategories[cat]}
@@ -57,17 +55,12 @@ export default function Services({ services, onSelect }: ServicesProps) {
   )
 }
 
-function ServiceCard({
-  service,
-  onSelect,
-}: {
+function ServiceCard({service, onSelect}: {
   service: Service
   onSelect: (s: Service) => void
 }) {
   const durationLabel =
-    service.duration >= 60
-      ? `${Math.floor(service.duration / 60)}h${service.duration % 60 ? ` ${service.duration % 60}min` : ''}`
-      : `${service.duration} min`
+    service.duration >= 60 ? `${Math.floor(service.duration / 60)}h${service.duration % 60 ? ` ${service.duration % 60}min` : ''}` : `${service.duration} min`
 
   return (
     <div className="bg-card border border-border rounded-xl p-6 hover:shadow-md transition-all group flex flex-col">

@@ -17,6 +17,13 @@ interface ServiceFormData {
   popular: boolean
 }
 
+const CATEGORY_LABELS: Record<Service['category'], string> = {
+  HAIR: 'Cabelo',
+  NAILS: 'Unhas',
+  AESTHETIC: 'Estética',
+  EYEBROW: 'Sobrancelhas',
+}
+
 const EMPTY_FORM: ServiceFormData = {
   name: '',
   description: '',
@@ -129,9 +136,7 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
             key={t}
             onClick={() => setTab(t)}
             className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-              tab === t
-                ? 'bg-card text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
+              tab === t ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             {t === 'services' ? 'Serviços' : 'Horários de Funcionamento'}
@@ -224,9 +229,10 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
                     }
                     className="w-full h-10 px-3 rounded-lg border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
                   >
-                    <option>Cabelo</option>
-                    <option>Unhas</option>
-                    <option>Estética</option>
+                    <option value="HAIR">Cabelo</option>
+                    <option value="NAILS">Unhas</option>
+                    <option value="AESTHETIC">Estética</option>
+                    <option value="EYEBROW">Sobrancelhas</option>
                   </select>
                 </div>
                 <div className="flex items-end pb-0.5">
@@ -271,7 +277,9 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <span className="font-medium text-foreground">{service.name}</span>
                     {service.popular && <Badge variant="primary">Popular</Badge>}
-                    <Badge variant="muted">{service.category}</Badge>
+                    <Badge variant="muted">
+                      {CATEGORY_LABELS[service.category]}
+                    </Badge>
                   </div>
                   <div className="flex items-center gap-4 text-xs text-muted-foreground">
                     <span>R$ {service.price.toFixed(2).replace('.', ',')}</span>

@@ -1,7 +1,7 @@
 export interface Service{
     id: string;
     name: string;
-    category: 'HAIR' | 'NAILS' | 'AESTHETIC';
+    category: 'HAIR' | 'NAILS' | 'AESTHETIC' | 'EYEBROW';
     description: string;
     observations: string;
     price: number;
