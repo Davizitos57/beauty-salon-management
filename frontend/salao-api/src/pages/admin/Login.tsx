@@ -54,12 +54,11 @@ export default function Login({ onLogin, onBack }: LoginProps) {
 
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <div className="h-28 overflow-hidden inline-block mx-auto mb-2">
+          <div className="flex justify-center mb-4">
             <img
               src="/logo-elisete.png"
               alt="Elisete Cabeleireiros"
-              className="h-[200px] w-auto mx-auto"
-              style={{ display: 'block' }}
+              className="w-64 max-w-full h-auto object-contain mx-auto"
             />
           </div>
           <p className="text-muted-foreground text-sm mt-1">Área Administrativa</p>
@@ -94,10 +93,6 @@ export default function Login({ onLogin, onBack }: LoginProps) {
               Entrar
             </Button>
           </form>
-          <p className="text-xs text-muted-foreground text-center mt-5">
-            Senha de demonstração:{' '}
-            <code className="bg-muted px-1.5 py-0.5 rounded font-mono">admin123</code>
-          </p>
         </div>
       </div>
     </div>

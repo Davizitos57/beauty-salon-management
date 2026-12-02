@@ -730,7 +730,7 @@ export default function Scheduling({
 
           <p className="text-xs text-muted-foreground text-center">
             Cancelamentos devem ser feitos com pelo menos 2 horas de
-            antecedência pelo WhatsApp <strong>(11) 98765-4321</strong>.
+            antecedência pelo WhatsApp <strong>(31) 98571-0771</strong>.
           </p>
         </div>
       )}
@@ -839,7 +839,7 @@ export default function Scheduling({
               <span>
                 <strong className="text-foreground">Lembrete:</strong> Para
                 cancelar ou reagendar, entre em contato pelo WhatsApp{" "}
-                <strong className="text-foreground">(11) 98765-4321</strong> com
+                <strong className="text-foreground">(31) 98571-0771</strong> com
                 pelo menos 2 horas de antecedência.
               </span>
             </div>
