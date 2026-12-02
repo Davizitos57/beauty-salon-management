@@ -43,3 +43,19 @@ export async function updateService(serviceId: string, payload: CreateServicePay
   )
   return response.data
 }
+
+export async function changeServiceStatus(serviceId: string, active: boolean): Promise<Service> {
+  const csrf = await getCsrfToken()
+
+  const response = await api.patch<Service>(
+    `/services/${serviceId}/status`,
+    { active },
+    {
+      headers: {
+        [csrf.headerName]: csrf.token,
+      },
+    }
+  )
+
+  return response.data
+}

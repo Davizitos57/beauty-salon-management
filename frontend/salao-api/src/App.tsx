@@ -216,14 +216,7 @@ export default function App() {
               </button>
             </div>
           ) : (
-            <ManageServices
-              services={adminServices}
-              onUpdateServices={() => {
-                window.alert(
-                  'Esta operação ainda não foi integrada ao backend.'
-                )
-              }}
-            />
+            <ManageServices services={adminServices} />
           )
         )}
         {view === "admin-questions" && (
