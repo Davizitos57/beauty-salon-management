@@ -15,6 +15,10 @@ import com.ufop.salao_api.services.DashboardService;
 import com.ufop.salao_api.services.QuestionService;
 import com.ufop.salao_api.services.ServiceManagementService;
 import com.ufop.salao_api.controllers.AuthController;
+import com.ufop.salao_api.entities.Question;
+import com.ufop.salao_api.entities.enums.QuestionStatus;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 
@@ -658,6 +662,201 @@ class SecurityConfigTest {
                         "Access-Control-Allow-Credentials",
                         "true"
                 ));
+        }
+
+        @Test
+        void visitantePodeCadastrarDuvidaComEmail() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        Question question = new Question();
+        question.setId(id);
+        question.setStatus(QuestionStatus.PENDING);
+        question.setContactEmail("maria@example.com");
+
+        when(questionService.criar(
+                "Maria Silva",
+                "(31) 99999-0000",
+                "maria@example.com",
+                "Qual é o preço do corte?"
+        )).thenReturn(question);
+
+        mockMvc.perform(post("/questions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                        "name": "Maria Silva",
+                                        "cellphoneNumber": "(31) 99999-0000",
+                                        "email": "maria@example.com",
+                                        "pergunta": "Qual é o preço do corte?"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.client").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.contactEmail").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.contactPhone").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.contactName").doesNotHaveJsonPath());
+
+        verify(questionService).criar(
+                "Maria Silva",
+                "(31) 99999-0000",
+                "maria@example.com",
+                "Qual é o preço do corte?"
+        );
+        }
+
+        @Test
+        void visitantePodeCadastrarDuvidaSemEmail() throws Exception {
+        Question question = new Question();
+        question.setId(UUID.randomUUID());
+        question.setStatus(QuestionStatus.PENDING);
+
+        when(questionService.criar(
+                "Ana Oliveira",
+                "(31) 98888-0000",
+                null,
+                "Vocês atendem aos sábados?"
+        )).thenReturn(question);
+
+        mockMvc.perform(post("/questions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                        "name": "Ana Oliveira",
+                                        "cellphoneNumber": "(31) 98888-0000",
+                                        "pergunta": "Vocês atendem aos sábados?"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"));
+
+        verify(questionService).criar(
+                "Ana Oliveira",
+                "(31) 98888-0000",
+                null,
+                "Vocês atendem aos sábados?"
+        );
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+                """
+                {
+                "name": "",
+                "cellphoneNumber": "(31) 99999-0000",
+                "pergunta": "Qual é o preço?"
+                }
+                """,
+                """
+                {
+                "name": "Maria Silva",
+                "cellphoneNumber": "",
+                "pergunta": "Qual é o preço?"
+                }
+                """,
+                """
+                {
+                "name": "Maria Silva",
+                "cellphoneNumber": "123",
+                "pergunta": "Qual é o preço?"
+                }
+                """,
+                """
+                {
+                "name": "Maria Silva",
+                "cellphoneNumber": "(31) 99999-0000",
+                "email": "email-invalido",
+                "pergunta": "Qual é o preço?"
+                }
+                """,
+                """
+                {
+                "name": "Maria Silva",
+                "cellphoneNumber": "(31) 99999-0000",
+                "pergunta": ""
+                }
+                """
+        })
+        void visitanteNaoPodeCadastrarDuvidaInvalida(String body)
+                throws Exception {
+
+        mockMvc.perform(post("/questions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(questionService);
+        }
+
+        @Test
+        void visitanteNaoPodeCadastrarDuvidaAcimaDoLimite()
+                throws Exception {
+
+        String body = """
+                {
+                        "name": "Maria Silva",
+                        "cellphoneNumber": "(31) 99999-0000",
+                        "pergunta": "%s"
+                }
+                """.formatted("a".repeat(256));
+
+        mockMvc.perform(post("/questions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(questionService);
+        }
+
+        @Test
+        void visitanteNaoPodeListarDuvidas() throws Exception {
+        mockMvc.perform(get("/questions"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(questionService);
+        }
+
+        @Test
+        void visitanteNaoPodeConsultarDuvidaPorId() throws Exception {
+        mockMvc.perform(get("/questions/{id}", UUID.randomUUID()))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(questionService);
+        }
+
+        @Test
+        void visitanteNaoPodeResponderDuvida() throws Exception {
+        mockMvc.perform(patch(
+                        "/questions/{id}/answer",
+                        UUID.randomUUID()
+                )
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                        "resposta": "Resposta indevida"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(questionService);
+        }
+
+        @Test
+        void adminPodeListarDuvidas() throws Exception {
+        when(questionService.buscarTodas())
+                .thenReturn(List.of());
+
+        mockMvc.perform(get("/questions")
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        )))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        verify(questionService).buscarTodas();
         }
 
 }

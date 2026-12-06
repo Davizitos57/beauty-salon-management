@@ -14,28 +14,33 @@ import com.ufop.salao_api.exception.RecursoNaoEncontradoException;
 import com.ufop.salao_api.repositories.ClientRepository;
 import com.ufop.salao_api.repositories.QuestionRepository;
 
-@Service 
+@Service
 public class QuestionService {
-    
+
     private final QuestionRepository questionRepository;
 
-    private final ClientRepository clientRepository;
+    private final ClientService clientService;
 
-    public QuestionService(QuestionRepository questionRepository, ClientRepository clientRepository) {
+    public QuestionService(QuestionRepository questionRepository, ClientService clientService) {
         this.questionRepository = questionRepository;
-        this.clientRepository = clientRepository;
+        this.clientService = clientService;
     }
 
     @Transactional
-    public Question criar(UUID clientId, String pergunta) {
-        Client client = clientRepository.findById(clientId)
-            .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente não encontrado"));
-
+    public Question criar(String name, String cellphoneNumber, String email, String pergunta) {
         if (pergunta == null || pergunta.isBlank()) {
-            throw new IllegalArgumentException("A pergunta não pode estar vazia");
+            throw new IllegalArgumentException("A dúvida não pode estar vazia");
         }
 
-        Question question = new Question(client, pergunta);
+        Client clientData = new Client();
+
+        clientData.setName(name);
+        clientData.setCellphoneNumber(cellphoneNumber);
+        clientData.setEmail(email);
+
+        Client client = clientService.findOrCreateClient(clientData);
+        String normalizedPhone = cellphoneNumber.replaceAll("\\D", "");
+        Question question = new Question(client, pergunta, name, normalizedPhone, email);
 
         return questionRepository.save(question);
     }
@@ -63,16 +68,16 @@ public class QuestionService {
     @Transactional(readOnly = true)
     public List<Question> buscarTodas() {
         return questionRepository.findAll();
-    }   
+    }
 
     @Transactional(readOnly = true)
     public Question buscarPorID(UUID id){
         return questionRepository.findById(id)
             .orElseThrow(() -> new RecursoNaoEncontradoException("Nenhuma dúvida encontrada com o ID:" + id));
-    }   
+    }
 
     @Transactional(readOnly = true)
     public List<Question> buscarPorStatus(QuestionStatus status){
         return questionRepository.findByStatusOrderByDataEnvioDesc(status);
-    } 
+    }
 }
