@@ -31,13 +31,14 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.OPTIONS, "/**")
                     .permitAll()
                     .requestMatchers(HttpMethod.GET,
-                            "/csrf",
-                            "/services",
-                            "/services/*/professionals",
-                            "/appointments/availability",
-                            "/appointments/actions/preview",
-                            "/reviews/form"
-                    ).permitAll()
+                                "/csrf",
+                                "/services",
+                                "/services/*/professionals",
+                                "/appointments/availability",
+                                "/appointments/actions/preview",
+                                "/reviews/form",
+                                "/reviews/public"
+                        ).permitAll()
 
                     .requestMatchers(HttpMethod.POST,
                             "/appointments",

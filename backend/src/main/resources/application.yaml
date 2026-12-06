@@ -43,3 +43,4 @@ app:
     fixed-delay: ${APP_REMINDER_FIXED_DELAY:PT15M}
   review:
     fixed-delay: ${APP_REVIEW_FIXED_DELAY:PT15M}
+    include-demo: ${APP_REVIEWS_INCLUDE_DEMO:false}

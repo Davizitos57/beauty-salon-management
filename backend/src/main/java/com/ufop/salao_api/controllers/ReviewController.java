@@ -4,6 +4,7 @@ import com.ufop.salao_api.controllers.payloads.review.ReviewFormResponse;
 import com.ufop.salao_api.controllers.payloads.review.ReviewListResponse;
 import com.ufop.salao_api.controllers.payloads.review.ReviewRequest;
 import com.ufop.salao_api.controllers.payloads.review.ReviewResponse;
+import com.ufop.salao_api.controllers.payloads.review.PublicReviewListResponse;
 import com.ufop.salao_api.entities.Review;
 import com.ufop.salao_api.services.ReviewService;
 import jakarta.validation.Valid;
@@ -40,5 +41,10 @@ public class ReviewController {
     @GetMapping
     public ResponseEntity<ReviewListResponse> listar() {
         return ResponseEntity.ok(reviewService.listar());
+    }
+
+    @GetMapping("/public")
+    public ResponseEntity<PublicReviewListResponse> listarPublicas() {
+        return ResponseEntity.ok(reviewService.listarPublicas());
     }
 }

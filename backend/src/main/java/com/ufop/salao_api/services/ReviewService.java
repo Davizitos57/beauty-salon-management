@@ -3,6 +3,8 @@ package com.ufop.salao_api.services;
 import com.ufop.salao_api.controllers.payloads.action.AppointmentActionPreviewResponse;
 import com.ufop.salao_api.controllers.payloads.review.ReviewFormResponse;
 import com.ufop.salao_api.controllers.payloads.review.ReviewListResponse;
+import com.ufop.salao_api.controllers.payloads.review.PublicReviewResponse;
+import com.ufop.salao_api.controllers.payloads.review.PublicReviewListResponse;
 import com.ufop.salao_api.controllers.payloads.review.ReviewResponse;
 import com.ufop.salao_api.entities.Appointment;
 import com.ufop.salao_api.entities.AppointmentItem;
@@ -18,6 +20,7 @@ import com.ufop.salao_api.services.token.AppointmentTokenService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Value;
 import org.postgresql.util.PSQLException;
 
 import java.math.BigDecimal;
@@ -28,9 +31,23 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 @Service
 public class ReviewService {
+
+    @Value("${app.reviews.include-demo:false}")
+    private boolean includeDemo;
+
+    private static final Set<UUID> DEMO_REVIEW_IDS = Set.of(
+            UUID.fromString("0c79eafc-9e8b-fa31-bef7-21b6887cc167"),
+            UUID.fromString("0ccf9cd0-5a5e-e72b-f7f8-f2dd410daef6"),
+            UUID.fromString("ca83dc2b-10dd-7448-07ed-9e580615771b"),
+            UUID.fromString("efbe1db4-30cd-4d80-9605-48c3da88f4e4"),
+            UUID.fromString("e56f64c9-541e-7496-577c-983450615239"),
+            UUID.fromString("7ec25622-48ef-0dee-d30e-488fd2df89e8")
+    );
 
     private final ReviewRepository reviewRepository;
     private final AppointmentRepository appointmentRepository;
@@ -112,6 +129,37 @@ public class ReviewService {
 
         return new ReviewListResponse(average, reviews.size(), distribution,
                 reviews.stream().map(ReviewResponse::from).toList());
+    }
+
+    @Transactional(readOnly = true)
+    public PublicReviewListResponse listarPublicas() {
+
+        List<Review> reviews = reviewRepository.findAllByOrderByDataPostagemDesc().stream().filter(review -> includeDemo || !DEMO_REVIEW_IDS.contains(review.getId())).toList();
+
+        Double average = reviews.isEmpty() ? null : BigDecimal.valueOf(
+                reviews.stream()
+                        .mapToInt(Review::getNota)
+                        .average()
+                        .orElse(0)
+        ).setScale(1, RoundingMode.HALF_UP).doubleValue();
+
+        boolean includesDemo = reviews.stream().anyMatch(review -> DEMO_REVIEW_IDS.contains(review.getId()));
+
+        List<PublicReviewResponse> featuredReviews = reviews.stream()
+                .filter(review -> review.getComentario() != null && !review.getComentario().isBlank())
+                .limit(3)
+                .map(review -> new PublicReviewResponse(
+                        review.getId(),
+                        AppointmentSchedule.serviceNames(
+                                review.getAppointment()),
+                        review.getNota(),
+                        review.getComentario(),
+                        review.getDataPostagem(),
+                        DEMO_REVIEW_IDS.contains(review.getId())
+                ))
+                .toList();
+
+        return new PublicReviewListResponse(average, reviews.size(), includesDemo, featuredReviews);
     }
 
     private Appointment loadFromToken(String token) {
