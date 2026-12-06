@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email/layout :: layout(preheader=${'Sua dúvida foi respondida pelo Salão da Elisete'}, content=~{::content})}">
+<body>
+
+<th:block th:fragment="content">
+
+    <table th:replace="~{email/layout :: pill('Dúvida respondida')}"></table>
+
+    <h1 class="title"
+        style="margin:20px 0 12px 0;
+               font-family:'Playfair Display', Georgia, 'Times New Roman', serif;
+               font-size:34px;
+               line-height:40px;
+               font-weight:600;
+               color:#202718;">
+        Sua dúvida foi <span style="color:#5F7426;">respondida!</span>
+    </h1>
+
+    <p style="margin:0 0 24px 0;
+              font-size:16px;
+              line-height:26px;
+              color:#5F6B52;">
+        Olá, <strong style="color:#202718;"
+                     th:text="${clientName}">Cliente</strong>!
+        Recebemos sua dúvida e preparamos uma resposta especialmente para você.
+    </p>
+
+    <table role="presentation"
+           width="100%"
+           cellpadding="0"
+           cellspacing="0"
+           border="0"
+           style="background-color:#F7F9F2;
+                  border:1px solid #D8E3BF;
+                  border-radius:12px;
+                  margin-bottom:16px;">
+        <tr>
+            <td style="padding:20px 24px;">
+                <div style="font-size:11px;
+                            line-height:14px;
+                            letter-spacing:1.5px;
+                            text-transform:uppercase;
+                            color:#6B7560;
+                            margin-bottom:10px;">
+                    Sua dúvida
+                </div>
+
+                <div style="font-size:16px;
+                            line-height:26px;
+                            color:#202718;
+                            white-space:pre-wrap;
+                            overflow-wrap:break-word;"
+                     th:text="${question}">Dúvida do cliente</div>
+            </td>
+        </tr>
+    </table>
+
+    <table role="presentation"
+           width="100%"
+           cellpadding="0"
+           cellspacing="0"
+           border="0"
+           style="background-color:#FFFFFF;
+                  border:1px solid #D8E3BF;
+                  border-radius:12px;">
+        <tr>
+            <td style="padding:20px 24px;">
+                <div style="font-size:11px;
+                            line-height:14px;
+                            letter-spacing:1.5px;
+                            text-transform:uppercase;
+                            font-weight:600;
+                            color:#4C5F1D;
+                            margin-bottom:10px;">
+                    Nossa resposta
+                </div>
+
+                <div style="font-size:16px;
+                            line-height:26px;
+                            color:#202718;
+                            white-space:pre-wrap;
+                            overflow-wrap:break-word;"
+                     th:text="${answer}">Resposta do salão</div>
+            </td>
+        </tr>
+    </table>
+
+    <p style="margin:24px 0 0 0;
+              font-size:15px;
+              line-height:24px;
+              color:#5F6B52;">
+        Esperamos ter esclarecido sua dúvida.
+        Ficamos à disposição caso precise de mais informações.
+    </p>
+
+</th:block>
+
+</body>
+</html>

@@ -11,7 +11,6 @@ import com.ufop.salao_api.entities.Client;
 import com.ufop.salao_api.entities.Question;
 import com.ufop.salao_api.entities.enums.QuestionStatus;
 import com.ufop.salao_api.exception.RecursoNaoEncontradoException;
-import com.ufop.salao_api.repositories.ClientRepository;
 import com.ufop.salao_api.repositories.QuestionRepository;
 
 @Service
@@ -47,11 +46,15 @@ public class QuestionService {
 
     @Transactional
     public Question responder(UUID questionId, String resposta) {
-        Question question = questionRepository.findById(questionId)
-            .orElseThrow(() -> new RecursoNaoEncontradoException("Pergunta não encontrada"));
+        Question question = questionRepository.findByIdForUpdate(questionId).orElseThrow(() -> new RecursoNaoEncontradoException("Pergunta não encontrada"));
 
         if (resposta == null || resposta.isBlank()) {
             throw new IllegalArgumentException("A resposta não pode estar vazia");
+        }
+        resposta = resposta.strip();
+
+        if (resposta.length() > 255) {
+            throw new IllegalArgumentException("A resposta deve possuir até 255 caracteres");
         }
 
         if (question.getStatus() == QuestionStatus.ANSWERED) {

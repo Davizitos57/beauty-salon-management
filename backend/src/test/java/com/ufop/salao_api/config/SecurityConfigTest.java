@@ -14,6 +14,9 @@ import com.ufop.salao_api.repositories.ServiceRepository;
 import com.ufop.salao_api.services.DashboardService;
 import com.ufop.salao_api.services.QuestionService;
 import com.ufop.salao_api.services.ServiceManagementService;
+import com.ufop.salao_api.services.QuestionNotificationService;
+import com.ufop.salao_api.entities.enums.QuestionNotificationStatus;
+import org.junit.jupiter.params.provider.EnumSource;
 import com.ufop.salao_api.controllers.AuthController;
 import com.ufop.salao_api.entities.Question;
 import com.ufop.salao_api.entities.enums.QuestionStatus;
@@ -21,6 +24,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -74,6 +78,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private QuestionService questionService;
+
+    @MockitoBean
+    private QuestionNotificationService questionNotificationService;
 
     @MockitoBean
     private ServiceManagementService serviceManagementService;
@@ -153,19 +160,48 @@ class SecurityConfigTest {
                 verifyNoInteractions(questionService);
         }
 
-        @Test
-        void adminPodeAlterarComCsrf() throws Exception {
-                mockMvc.perform(patch(
-                                "/questions/" + UUID.randomUUID() + "/answer"
-                        )
-                                .with(httpBasic(
-                                        "elisete",
-                                        "senha-administrativa-segura-123"
-                                ))
-                                .with(csrf())
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"resposta\":\"Teste\"}"))
-                        .andExpect(status().isOk());
+        @ParameterizedTest
+        @EnumSource(QuestionNotificationStatus.class)
+        void adminPodeAlterarComCsrf(QuestionNotificationStatus notificationStatus) throws Exception {
+
+        UUID id = UUID.randomUUID();
+
+        Question question = new Question();
+
+        question.setId(id);
+        question.setResposta("Teste");
+        question.setStatus(QuestionStatus.ANSWERED);
+        question.setDataResposta(LocalDate.now());
+        question.setContactPhone("31999990000");
+
+        when(questionService.responder(id, "Teste"))
+                .thenReturn(question);
+
+        when(questionNotificationService.sendAnswer(question))
+                .thenReturn(notificationStatus);
+
+        mockMvc.perform(patch("/questions/{id}/answer", id)
+                        .with(httpBasic(
+                                "elisete",
+                                "senha-administrativa-segura-123"
+                        ))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                        "resposta": "Teste"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.resposta").value("Teste"))
+                .andExpect(jsonPath("$.status").value("ANSWERED"))
+                .andExpect(jsonPath("$.contactPhone").value("31999990000"))
+                .andExpect(jsonPath("$.notificationStatus")
+                        .value(notificationStatus.name()));
+
+        verify(questionService).responder(id, "Teste");
+        verify(questionNotificationService).sendAnswer(question);
         }
 
         @Test
