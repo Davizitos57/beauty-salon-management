@@ -150,8 +150,10 @@ public class ReviewService {
                 .limit(3)
                 .map(review -> new PublicReviewResponse(
                         review.getId(),
-                        AppointmentSchedule.serviceNames(
-                                review.getAppointment()),
+                        DEMO_REVIEW_IDS.contains(review.getId())
+                                ? review.getAppointment().getClient().getName()
+                                : "Cliente do salão",
+                        AppointmentSchedule.serviceNames(review.getAppointment()),
                         review.getNota(),
                         review.getComentario(),
                         review.getDataPostagem(),
