@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type {AppView, ClientView, AdminView, ClientQuestion} from "./types";
-import { APPOINTMENTS, CLIENT_QUESTIONS } from "./data";
+import { CLIENT_QUESTIONS } from "./data";
 import ClientLayout from "./components/ClientLayout";
 import AdminLayout from "./components/AdminLayout";
 import Home from "./pages/client/Home";
@@ -63,11 +63,8 @@ export default function App() {
   }, [])
 
   const { services } = useService([]);
-  let popularServices: Service[] | undefined = [];
-
   const {data: adminServices = [], isLoading: loadingAdminServices, isError: adminServicesError, refetch: refetchAdminServices} = useAdminServices(isAdminLoggedIn);
-
-  popularServices = services.filter((s) => s.popular).slice(0, 3);
+  const popularServices = services.filter((s) => s.popular).slice(0, 3);
 
   const navigate = (v: AppView) => {
     const nextView: AppView = v === 'admin-login' && isAdminLoggedIn ? 'admin-dashboard' : v
@@ -106,6 +103,7 @@ export default function App() {
           await logoutAdmin()
         }
         catch {
+          // A tentativa de encerrar a sessão falhou.
         }
       }
       return false
@@ -132,10 +130,6 @@ export default function App() {
         q.id === id ? { ...q, answer, status: "respondido" as const } : q,
       ),
     );
-  };
-
-  const handleAddQuestion = (question: ClientQuestion) => {
-    setQuestions((prev) => [...prev, question]);
   };
 
   const pendingQuestionsCount = questions.filter(
@@ -255,7 +249,7 @@ export default function App() {
           onHome={() => navigate("home")}
         />
       )}
-      {view === "questions" && <Questions onSubmit={handleAddQuestion} />}
+      {view === "questions" && <Questions />}
     </ClientLayout>
   );
 }
