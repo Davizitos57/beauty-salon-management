@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useCreateQuestion } from '@/hooks/useCreateQuestion'
 import { getApiErrorMessage } from '@/utils/apiError'
 import { Button, Input, Textarea } from '../../components/ui'
+import { formatPhone, onlyDigits } from '@/utils/phone'
 
 const FAQS = [
   {
@@ -103,7 +104,7 @@ export default function Questions() {
     try {
       await createQuestion({
         name: form.name.trim(),
-        cellphoneNumber: form.phone.trim(),
+        cellphoneNumber: onlyDigits(form.phone),
         email: form.email.trim() || null,
         pergunta: form.question.trim(),
       })
@@ -274,13 +275,13 @@ export default function Questions() {
                 label="Telefone / WhatsApp"
                 placeholder="(31) 99999-9999"
                 required
-                maxLength={20}
+                maxLength={15}
                 disabled={submitting}
                 value={form.phone}
                 onChange={(e) => {
                   setForm((p) => ({
                     ...p,
-                    phone: e.target.value,
+                    phone: formatPhone(e.target.value),
                   }))
 
                   if (errors.phone) {
@@ -291,6 +292,7 @@ export default function Questions() {
                   }
                 }}
                 error={errors.phone}
+                type="tel"
                 inputMode="tel"
               />
 

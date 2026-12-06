@@ -1,4 +1,4 @@
-import type { Service, Appointment, ClientQuestion, Review } from './types'
+import type { Service, Appointment, Review } from './types'
 
 export const SERVICES: Service[] = [
   {
@@ -217,57 +217,6 @@ export const APPOINTMENTS: Appointment[] = [
     time: '13:30',
     status: 'agendado',
     createdAt: '2026-09-07T11:30:00',
-  },
-]
-
-export const CLIENT_QUESTIONS: ClientQuestion[] = [
-  {
-    id: 'q1',
-    clientName: 'Sophia Lima',
-    clientPhone: '(11) 99911-8822',
-    question:
-      'Qual é a duração média do procedimento de mechas com descoloração? Tenho o cabelo muito comprido.',
-    answer:
-      'Olá, Sophia! Para cabelos compridos, o processo pode levar de 3h a 4h30, dependendo da quantidade e do estado do cabelo. Recomendamos reservar um dia tranquilo para o procedimento.',
-    createdAt: '2026-09-05T10:00:00',
-    status: 'respondido',
-  },
-  {
-    id: 'q2',
-    clientName: 'Amanda Costa',
-    clientPhone: '(11) 98833-7766',
-    question:
-      'Vocês fazem progressiva vegana? Tenho alergia a formol e estou procurando opções mais naturais.',
-    createdAt: '2026-09-06T14:30:00',
-    status: 'pendente',
-  },
-  {
-    id: 'q3',
-    clientName: 'Tatiana Borges',
-    clientPhone: '(11) 97744-6655',
-    question: 'Posso agendar manicure e pedicure no mesmo dia? Quanto tempo ficaria no salão?',
-    answer:
-      'Claro, Tatiana! Você pode agendar os dois juntos. O tempo total seria de aproximadamente 1h50. Selecione os dois serviços ao fazer o agendamento.',
-    createdAt: '2026-09-06T16:00:00',
-    status: 'respondido',
-  },
-  {
-    id: 'q4',
-    clientName: 'Renata Campos',
-    clientPhone: '(11) 96655-3344',
-    question: 'Como funciona o processo de coloração? Preciso lavar o cabelo antes de vir ao salão?',
-    createdAt: '2026-09-07T09:30:00',
-    status: 'pendente',
-  },
-  {
-    id: 'q5',
-    clientName: 'Giovana Freitas',
-    clientPhone: '(11) 95566-2233',
-    question: 'Vocês aceitam crianças para corte? Minha filha tem 7 anos.',
-    answer:
-      'Adoramos crianças! Temos horários especiais para os pequeninos. Entre em contato pelo WhatsApp para combinarmos.',
-    createdAt: '2026-09-07T11:00:00',
-    status: 'respondido',
   },
 ]
 

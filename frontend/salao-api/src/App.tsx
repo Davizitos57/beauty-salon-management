@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import type {AppView, ClientView, AdminView, ClientQuestion} from "./types";
-import { CLIENT_QUESTIONS } from "./data";
+import { useQuestions } from './hooks/useQuestions'
+import { useQueryClient } from '@tanstack/react-query'
+import type {AppView, ClientView, AdminView} from "./types";
 import ClientLayout from "./components/ClientLayout";
 import AdminLayout from "./components/AdminLayout";
 import Home from "./pages/client/Home";
@@ -34,9 +35,16 @@ export default function App() {
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
   const [restoringSession, setRestoringSession] = useState(true)
   const [selectedService, setSelectedService] = useState<Service | null>(null);
-  const [questions, setQuestions] = useState<ClientQuestion[]>(CLIENT_QUESTIONS);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
   const [scheduleDate, setScheduleDate] = useState<string | undefined>(undefined);
+
+  const queryClient = useQueryClient()
+  const {
+    data: questions = [],
+    isLoading: loadingQuestions,
+    isError: questionsError,
+    refetch: refetchQuestions,
+  } = useQuestions(isAdminLoggedIn)
 
   useEffect(() => {
     let mounted = true
@@ -113,6 +121,13 @@ export default function App() {
   const handleLogout = async () => {
     try {
       await logoutAdmin()
+      await queryClient.cancelQueries({
+        queryKey: ['questions'],
+      })
+
+      queryClient.removeQueries({
+        queryKey: ['questions'],
+      })
 
       setIsAdminLoggedIn(false)
       navigate('home')
@@ -124,18 +139,7 @@ export default function App() {
     }
   }
 
-  const handleAnswerQuestion = (id: string, answer: string) => {
-    setQuestions((prev) =>
-      prev.map((q) =>
-        q.id === id ? { ...q, answer, status: "respondido" as const } : q,
-      ),
-    );
-  };
-
-  const pendingQuestionsCount = questions.filter(
-    (q) => q.status === "pendente",
-  ).length;
-
+  const pendingQuestionsCount = isAdminLoggedIn ? questions.filter((q) => q.status === 'PENDING').length : 0
   const isClientView = CLIENT_VIEWS.includes(view as ClientView);
 
   if (restoringSession && !isClientView) {
@@ -216,7 +220,9 @@ export default function App() {
         {view === "admin-questions" && (
           <ClientQuestions
             questions={questions}
-            onAnswer={handleAnswerQuestion}
+            loading={loadingQuestions}
+            loadError={questionsError}
+            onRetry={() => void refetchQuestions()}
           />
         )}
         {view === "admin-reviews" && <Reviews />}

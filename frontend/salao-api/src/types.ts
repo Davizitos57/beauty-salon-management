@@ -5,7 +5,6 @@ export type AppointmentStatus =
   | 'concluido'
   | 'cancelado'
   | 'reagendado'
-export type QuestionStatus = 'pendente' | 'respondido'
 
 export interface Service {
   id: string
@@ -22,22 +21,12 @@ export interface Appointment {
   clientName: string
   clientPhone: string
   clientEmail: string
-  service: Service | any
+  service: Service
   date: string
   time: string
   status: AppointmentStatus
   notes?: string
   createdAt: string
-}
-
-export interface ClientQuestion {
-  id: string
-  clientName: string
-  clientPhone: string
-  question: string
-  answer?: string
-  createdAt: string
-  status: QuestionStatus
 }
 
 export interface Review {
