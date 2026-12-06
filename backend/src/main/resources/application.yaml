@@ -35,12 +35,11 @@ server:
 app:
   timezone: ${APP_TIMEZONE:America/Sao_Paulo}
   frontend-url: ${APP_FRONTEND_URL:http://localhost:5173}
+  seed:
+    enabled: ${APP_SEED_ENABLED:false}
   security:
-    # Chave do HMAC dos tokens de confirmação/cancelamento (mínimo 32 bytes).
     appointment-token-secret: ${APPOINTMENT_TOKEN_SECRET}
   reminder:
-    # Intervalo entre as execuções do job de lembrete (ISO-8601).
     fixed-delay: ${APP_REMINDER_FIXED_DELAY:PT15M}
   review:
-    # Intervalo entre as execuções do job que pede a avaliação (ISO-8601).
     fixed-delay: ${APP_REVIEW_FIXED_DELAY:PT15M}
