@@ -15,7 +15,7 @@ export default function Home({ navigate, onServiceSelect, popularServices }: Hom
   return (
     <div>
       {/* Hero */}
-      <section className="relative overflow-hidden bg-secondary"> 
+      <section className="relative overflow-hidden bg-secondary">
         <div className="max-w-6xl mx-auto px-4 py-20 md:py-28 grid md:grid-cols-2 gap-12 items-center">
           <div>
             <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-medium mb-6">

@@ -73,7 +73,7 @@ public class DatabaseSeedRunner implements ApplicationRunner {
                 connection.commit();
                 logger.info("Inicialização dos dados concluída.");
 
-            } 
+            }
             catch (Exception exception) {
                 connection.rollback();
                 logger.error("Falha na inicialização dos dados.", exception);
