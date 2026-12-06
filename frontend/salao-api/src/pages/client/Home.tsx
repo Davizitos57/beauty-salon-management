@@ -1,7 +1,7 @@
 import type { ClientView } from '../../types'
-import { REVIEWS } from '../../data'
 import { Button, Stars } from '../../components/ui'
 import { Service } from '@/interfaces/Service'
+import { usePublicReviews } from '@/hooks/usePublicReviews'
 
 interface HomeProps {
   navigate: (view: ClientView) => void
@@ -10,7 +10,8 @@ interface HomeProps {
 }
 
 export default function Home({ navigate, onServiceSelect, popularServices }: HomeProps) {
-  const featuredReviews = REVIEWS.slice(0, 3)
+  const {data: publicReviews, isLoading: reviewsLoading, isError: reviewsError} = usePublicReviews()
+  const featuredReviews = publicReviews?.reviews ?? []
 
   return (
     <div>
@@ -271,40 +272,95 @@ export default function Home({ navigate, onServiceSelect, popularServices }: Hom
             <div className="text-xs font-medium text-primary uppercase tracking-widest mb-2">
               Avaliações
             </div>
+
             <h2
               className="text-3xl font-semibold text-foreground"
               style={{ fontFamily: 'var(--font-display)' }}
             >
               O que nossas clientes dizem
             </h2>
-            <div className="flex items-center justify-center gap-2 mt-3">
-              <Stars rating={5} />
-              <span className="text-sm text-muted-foreground">4.9 de 5 · 128 avaliações</span>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-            {featuredReviews.map((review) => (
-              <div key={review.id} className="bg-card border border-border rounded-xl p-6">
-                <Stars rating={review.rating} />
-                <p className="text-sm text-foreground mt-3 mb-5 leading-relaxed">
-                  &ldquo;{review.comment}&rdquo;
-                </p>
-                <div className="flex items-center gap-2.5">
-                  <div className="size-8 bg-primary/10 text-primary rounded-full flex items-center justify-center text-xs font-semibold shrink-0">
-                    {review.clientName
-                      .split(' ')
-                      .slice(0, 2)
-                      .map((n) => n[0])
-                      .join('')}
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-foreground">{review.clientName}</div>
-                    <div className="text-xs text-muted-foreground">{review.service}</div>
-                  </div>
+
+            {publicReviews &&
+              publicReviews.total > 0 &&
+              publicReviews.average !== null && (
+                <div className="flex items-center justify-center gap-2 mt-3">
+                  <Stars rating={Math.round(publicReviews.average)} />
+
+                  <span className="text-sm text-muted-foreground">
+                    {publicReviews.average.toFixed(1).replace('.', ',')} de 5
+                    {' · '}
+                    {publicReviews.total}{' '}
+                    {publicReviews.total === 1 ? 'avaliação' : 'avaliações'}
+                  </span>
                 </div>
-              </div>
-            ))}
+              )}
+
+            {publicReviews?.includesDemo && (
+              <p className="text-xs text-muted-foreground mt-2">
+                Inclui avaliações fictícias para demonstração.
+              </p>
+            )}
           </div>
+
+          {reviewsLoading && (
+            <p className="text-center text-sm text-muted-foreground">
+              Carregando avaliações...
+            </p>
+          )}
+
+          {reviewsError && (
+            <p
+              role="alert"
+              className="text-center text-sm text-muted-foreground"
+            >
+              Não foi possível carregar as avaliações no momento.
+            </p>
+          )}
+
+          {!reviewsLoading && !reviewsError && (
+            <>
+              {featuredReviews.length === 0 ? (
+                <p className="text-center text-sm text-muted-foreground">
+                  {publicReviews?.total ? 'Ainda não há comentários disponíveis.' : 'Ainda não temos avaliações.'}
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                  {featuredReviews.map((review) => (
+                    <div
+                      key={review.id}
+                      className="bg-card border border-border rounded-xl p-6"
+                    >
+                      <Stars rating={review.nota} />
+
+                      <p className="text-sm text-foreground mt-3 mb-5 leading-relaxed">
+                        &ldquo;{review.comentario}&rdquo;
+                      </p>
+
+                      <div className="flex items-center gap-2.5">
+                        <div className="size-8 bg-primary/10 text-primary rounded-full flex items-center justify-center text-xs font-semibold shrink-0">
+                          {(review.clientName?.trim() || 'Cliente do salão')
+                            .split(/\s+/)
+                            .slice(0, 2)
+                            .map((name) => name[0])
+                            .join('')}
+                        </div>
+
+                        <div>
+                          <div className="text-xs font-semibold text-foreground">
+                            {review.clientName?.trim() || 'Cliente do salão'}
+                          </div>
+
+                          <div className="text-xs text-muted-foreground">
+                            {review.serviceName}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
         </div>
       </section>
 

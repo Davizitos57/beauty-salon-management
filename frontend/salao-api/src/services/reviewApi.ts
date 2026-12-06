@@ -1,6 +1,6 @@
 import axios from 'axios'
 import api from '@/services/api'
-import type { ReviewCreateRequest, ReviewForm, ReviewList } from '@/interfaces/Review'
+import type {ReviewCreateRequest, ReviewForm, ReviewList, PublicReviewList} from '@/interfaces/Review'
 
 export async function fetchReviewForm(token: string): Promise<ReviewForm> {
   const { data } = await api.get<ReviewForm>('/reviews/form', { params: { token } })
@@ -42,4 +42,9 @@ export function getReviewError(error: unknown): { kind: ReviewErrorKind; detail?
     return { kind: 'INVALID', detail }
   }
   return { kind: 'UNKNOWN', detail }
+}
+
+export async function fetchPublicReviews(): Promise<PublicReviewList> {
+  const { data } = await api.get<PublicReviewList>('/reviews/public')
+  return data
 }

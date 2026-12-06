@@ -44,3 +44,20 @@ export interface ReviewList {
   distribution: Record<string, number>
   reviews: ReviewItem[]
 }
+
+export interface PublicReviewItem {
+  id: string
+  clientName: string
+  serviceName: string
+  nota: number
+  comentario: string
+  dataPostagem: string
+  demo: boolean
+}
+
+export interface PublicReviewList {
+  average: number | null
+  total: number
+  includesDemo: boolean
+  reviews: PublicReviewItem[]
+}
