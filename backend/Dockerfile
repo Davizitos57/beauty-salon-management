@@ -7,7 +7,8 @@ COPY gradlew build.gradle settings.gradle ./
 
 RUN chmod +x gradlew
 
-COPY src ./src 
+COPY src ./src
+COPY database/seeds ./database/seeds
 
 RUN ./gradlew clean bootJar -x test --no-daemon
 

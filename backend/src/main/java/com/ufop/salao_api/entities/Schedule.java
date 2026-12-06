@@ -5,7 +5,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.DayOfWeek;
-import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.UUID;
 
 @Entity
@@ -17,12 +17,16 @@ public class Schedule {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
     @ManyToOne
     @JoinColumn(name = "professional_id")
     private Professional professional;
+
+    @Enumerated(EnumType.STRING)
     private DayOfWeek dayOfWeek;
-    private LocalDateTime startTime;
-    private LocalDateTime endTime;
+
+    private LocalTime startTime;
+    private LocalTime endTime;
     private boolean blocked;
     private boolean active;
 

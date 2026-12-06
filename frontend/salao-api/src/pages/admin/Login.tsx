@@ -1,24 +1,40 @@
 import { useState } from 'react'
 import { Button, Input } from '../../components/ui'
+import { Eye, EyeOff } from 'lucide-react'
 
 interface LoginProps {
-  onLogin: (password: string) => boolean
+  onLogin: (username: string, password: string) => Promise<boolean>
   onBack: () => void
 }
 
 export default function Login({ onLogin, onBack }: LoginProps) {
+  const [showPassword, setShowPassword] = useState(false)
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    if (loading) return
+
     setLoading(true)
     setError('')
-    await new Promise((r) => setTimeout(r, 600))
-    const ok = onLogin(password)
-    if (!ok) setError('Senha incorreta. Tente novamente.')
-    setLoading(false)
+
+    try {
+      const ok = await onLogin(username.trim(), password)
+      if (!ok) {
+        setError('Usuário ou senha inválidos, ou acesso não autorizado.')
+      }
+    }
+    catch {
+      setError('Não foi possível conectar ao servidor.')
+    }
+    finally {
+      setLoading(false)
+      setPassword('')
+    }
   }
 
   return (
@@ -40,12 +56,11 @@ export default function Login({ onLogin, onBack }: LoginProps) {
 
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <div className="h-28 overflow-hidden inline-block mx-auto mb-2">
+          <div className="flex justify-center mb-4">
             <img
               src="/logo-elisete.png"
               alt="Elisete Cabeleireiros"
-              className="h-[200px] w-auto mx-auto"
-              style={{ display: 'block' }}
+              className="w-64 max-w-full h-auto object-contain mx-auto"
             />
           </div>
           <p className="text-muted-foreground text-sm mt-1">Área Administrativa</p>
@@ -53,33 +68,55 @@ export default function Login({ onLogin, onBack }: LoginProps) {
 
         <div className="bg-card border border-border rounded-2xl p-8 shadow-sm">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1">
-              <label className="text-sm font-medium text-foreground">Usuário</label>
-              <div className="h-10 px-3 rounded-lg border border-border bg-muted text-sm text-muted-foreground flex items-center select-none">
-                admin
-              </div>
-            </div>
             <Input
-              label="Senha"
-              type="password"
-              placeholder="••••••••"
+              label="Usuário"
+              placeholder="Usuário administrativo"
               required
-              value={password}
+              value={username}
               onChange={(e) => {
-                setPassword(e.target.value)
+                setUsername(e.target.value)
                 setError('')
               }}
-              error={error}
-              autoFocus
             />
+            <div className="relative">
+              <Input
+                label="Senha"
+                type={showPassword ? 'text' : 'password'}
+                placeholder="••••••••"
+                required
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value)
+                  setError('')
+                }}
+                error={error}
+                autoFocus
+                className="pr-12"
+              />
+
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                title={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                aria-pressed={showPassword}
+                className="
+                  absolute right-3 top-[43px] -translate-y-1/2
+                  flex h-8 w-8 items-center justify-center
+                  rounded-md border-0 bg-transparent p-0 shadow-none
+                  text-muted-foreground transition-colors
+                  hover:text-foreground
+                  focus:outline-none
+                  focus-visible:outline-2 focus-visible:outline-primary
+                "
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
             <Button type="submit" size="lg" className="w-full mt-2" loading={loading}>
               Entrar
             </Button>
           </form>
-          <p className="text-xs text-muted-foreground text-center mt-5">
-            Senha de demonstração:{' '}
-            <code className="bg-muted px-1.5 py-0.5 rounded font-mono">admin123</code>
-          </p>
         </div>
       </div>
     </div>

@@ -9,11 +9,7 @@ interface AdminLayoutProps {
   pendingCount?: number
 }
 
-const navItems: {
-  view: AdminView
-  label: string
-  icon: ReactNode
-}[] = [
+const navItems: {view: AdminView, label: string, icon: ReactNode}[] = [
   {
     view: 'admin-dashboard',
     label: 'Dashboard',
@@ -92,13 +88,7 @@ const navItems: {
   },
 ]
 
-function SidebarNav({
-  currentView,
-  navigate,
-  onLogout,
-  pendingCount,
-  onClose,
-}: {
+function SidebarNav({currentView, navigate, onLogout, pendingCount, onClose}: {
   currentView: AdminView
   navigate: (v: AdminView) => void
   onLogout: () => void
@@ -108,16 +98,18 @@ function SidebarNav({
   return (
     <div className="flex flex-col h-full">
       <div className="px-5 py-4 border-b border-border">
-        <div className="h-8 overflow-hidden mb-1">
+        <div className="px-4 py-5 border-b border-border flex flex-col items-center gap-2">
           <img
-            src="/logo-elisete.png"
+            src="/logo-elisete-simbolo.png"
             alt="Elisete Cabeleireiros"
-            className="h-[58px] w-auto"
-            style={{ display: 'block' }}
+            className="h-16 w-16 object-contain"
           />
+
+          <span className="text-xs font-medium text-muted-foreground text-center">
+            Painel Administrativo
+          </span>
         </div>
-        <div className="text-[10px] text-muted-foreground">Painel Administrativo</div>
-      </div>
+    </div>
 
       <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
         {navItems.map(({ view, label, icon }) => (
@@ -128,9 +120,7 @@ function SidebarNav({
               onClose?.()
             }}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-              currentView === view
-                ? 'bg-primary text-primary-foreground'
-                : 'text-foreground hover:bg-muted'
+              currentView === view ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted'
             }`}
           >
             {icon}
@@ -164,13 +154,7 @@ function SidebarNav({
   )
 }
 
-export default function AdminLayout({
-  children,
-  currentView,
-  navigate,
-  onLogout,
-  pendingCount = 0,
-}: AdminLayoutProps) {
+export default function AdminLayout({children, currentView, navigate, onLogout, pendingCount = 0}: AdminLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   return (

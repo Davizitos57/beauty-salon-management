@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { Button, Input, Textarea, Badge } from '../../components/ui'
 import { BUSINESS_HOURS } from '../../data'
 import { Service } from '@/interfaces/Service'
+import { useQueryClient } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
+import { createService, updateService, changeServiceStatus} from '@/services/salonServices'
 
 interface ManageServicesProps {
   services: Service[] | undefined
-  onUpdateServices: (services: Service[]| undefined) => void
 }
-
 interface ServiceFormData {
   name: string
   description: string
@@ -15,6 +16,13 @@ interface ServiceFormData {
   duration: string
   category: Service['category']
   popular: boolean
+}
+
+const CATEGORY_LABELS: Record<Service['category'], string> = {
+  HAIR: 'Cabelo',
+  NAILS: 'Unhas',
+  AESTHETIC: 'Estética',
+  EYEBROW: 'Sobrancelhas',
 }
 
 const EMPTY_FORM: ServiceFormData = {
@@ -26,7 +34,7 @@ const EMPTY_FORM: ServiceFormData = {
   popular: false,
 }
 
-export default function ManageServices({ services, onUpdateServices }: ManageServicesProps) {
+export default function ManageServices({ services }: ManageServicesProps) {
   const [tab, setTab] = useState<'services' | 'hours'>('services')
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -34,56 +42,99 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [hours, setHours] = useState(BUSINESS_HOURS)
   const [hoursSaved, setHoursSaved] = useState(false)
+  const queryClient = useQueryClient()
+  const [isSaving, setIsSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null)
+  const [statusError, setStatusError] = useState('')
 
   const validate = () => {
     const errs: Record<string, string> = {}
+    const price = Number(form.price)
+    const duration = Number(form.duration)
     if (!form.name.trim()) errs.name = 'Nome é obrigatório'
-    if (!form.price || isNaN(Number(form.price)) || Number(form.price) <= 0)
-      errs.price = 'Preço inválido'
-    if (!form.duration || isNaN(Number(form.duration)) || Number(form.duration) <= 0)
-      errs.duration = 'Duração inválida'
+    if (!form.price.trim() || !Number.isFinite(price) || price <= 0 || !/^\d+(\.\d{1,2})?$/.test(form.price.trim())) {
+      errs.price = 'Informe um preço válido com até duas casas decimais'
+    }
+    if (!form.duration.trim() || !Number.isInteger(duration) || duration <= 0) {
+      errs.duration = 'Informe uma duração inteira maior que zero'
+    }
     setErrors(errs)
     return Object.keys(errs).length === 0
   }
 
-  const handleSave = () => {
-    if (!validate()) return
-    if (editingId) {
-      onUpdateServices(
-        services.map((s) =>
-          s.id === editingId
-            ? {
-                ...s,
-                name: form.name,
-                description: form.description,
-                price: Number(form.price),
-                duration: Number(form.duration),
-                category: form.category,
-                popular: form.popular,
-              }
-            : s
-        )
-      )
-    } else {
-      onUpdateServices([
-        ...services,
-        {
-          id: `s${Date.now()}`,
-          name: form.name,
-          description: form.description,
-          observations: '',
-          price: Number(form.price),
-          duration: Number(form.duration),
-          category: form.category,
-          popular: form.popular,
-          active: true,
-        },
-      ])
+  const handleSave = async () => {
+    if (!validate() || isSaving) return
+
+    const currentService = editingId ? services?.find((service) => service.id === editingId) : undefined
+
+    if (editingId && !currentService) {
+      setSaveError('Serviço não encontrado. Atualize a lista e tente novamente.')
+      return
     }
-    setShowForm(false)
-    setEditingId(null)
-    setForm(EMPTY_FORM)
-    setErrors({})
+
+    setIsSaving(true)
+    setSaveError('')
+
+    try {
+      const payload = {
+        name: form.name.trim(),
+        description: form.description.trim(),
+        observations: currentService?.observations ?? '',
+        price: Number(form.price),
+        duration: Number(form.duration),
+        category: form.category,
+        popular: form.popular,
+      }
+
+      if (editingId) {
+        await updateService(editingId, payload)
+      }
+      else {
+        await createService(payload)
+      }
+
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ['services', 'admin'],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['service-data'],
+        }),
+      ])
+
+      setShowForm(false)
+      setEditingId(null)
+      setForm(EMPTY_FORM)
+      setErrors({})
+      setSaveError('')
+
+    }
+    catch (error) {
+      if (isAxiosError(error)) {
+        const status = error.response?.status
+
+        if (status === 400) {
+          setSaveError('Dados inválidos. Verifique os campos do serviço.')
+        }
+        else if (status === 401 || status === 403) {
+          setSaveError('Não foi possível autorizar a operação. Verifique sua sessão.')
+        }
+        else if (status === 404) {
+          setSaveError('Serviço não encontrado no banco de dados.')
+        }
+        else {
+          setSaveError('Não foi possível salvar o serviço. Tente novamente.')
+        }
+      }
+      else {
+        setSaveError('Ocorreu um erro inesperado ao salvar o serviço.')
+      }
+      console.error('Erro ao salvar serviço:', error)
+    }
+    finally {
+      setIsSaving(false)
+    }
   }
 
   const handleEdit = (s: Service) => {
@@ -98,11 +149,64 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
     setEditingId(s.id)
     setShowForm(true)
     setErrors({})
+    setSaveError('')
   }
 
-  const handleDelete = (id: string) => {
-    if (window.confirm('Remover este serviço do catálogo?')) {
-      onUpdateServices(services.filter((s) => s.id !== id))
+  const handleToggleStatus = async (service: Service) => {
+    if (statusUpdatingId !== null) return
+
+    const nextActive = !service.active
+    const action = nextActive ? 'reativar' : 'desativar'
+
+    const confirmed = window.confirm(
+      `Deseja ${action} o serviço "${service.name}"?`
+    )
+
+    if (!confirmed) return
+
+    setStatusUpdatingId(service.id)
+    setStatusError('')
+
+    try {
+      await changeServiceStatus(service.id, nextActive)
+
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ['services', 'admin'],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['service-data'],
+        }),
+      ])
+    }
+    catch (error) {
+      if (isAxiosError(error)) {
+        const status = error.response?.status
+
+        if (status === 401 || status === 403) {
+          setStatusError(
+            'Não foi possível autorizar a operação. Verifique sua sessão.'
+          )
+        }
+        else if (status === 404) {
+          setStatusError('Serviço não encontrado no banco de dados.')
+        }
+        else {
+          setStatusError(
+            'Não foi possível alterar o status do serviço.'
+          )
+        }
+      }
+      else {
+        setStatusError(
+          'Ocorreu um erro inesperado ao alterar o serviço.'
+        )
+      }
+
+      console.error('Erro ao alterar status:', error)
+    }
+    finally {
+      setStatusUpdatingId(null)
     }
   }
 
@@ -129,9 +233,7 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
             key={t}
             onClick={() => setTab(t)}
             className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-              tab === t
-                ? 'bg-card text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
+              tab === t ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             {t === 'services' ? 'Serviços' : 'Horários de Funcionamento'}
@@ -144,7 +246,7 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
         <div>
           <div className="flex items-center justify-between mb-4">
             <div className="text-sm text-muted-foreground">
-              {services.length} serviços cadastrados
+              {(services ?? []).length} serviços cadastrados
             </div>
             {!showForm && (
               <Button
@@ -154,6 +256,7 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
                   setEditingId(null)
                   setForm(EMPTY_FORM)
                   setErrors({})
+                  setSaveError('')
                 }}
               >
                 + Novo Serviço
@@ -224,9 +327,10 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
                     }
                     className="w-full h-10 px-3 rounded-lg border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
                   >
-                    <option>Cabelo</option>
-                    <option>Unhas</option>
-                    <option>Estética</option>
+                    <option value="HAIR">Cabelo</option>
+                    <option value="NAILS">Unhas</option>
+                    <option value="AESTHETIC">Estética</option>
+                    <option value="EYEBROW">Sobrancelhas</option>
                   </select>
                 </div>
                 <div className="flex items-end pb-0.5">
@@ -242,9 +346,18 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
                   </label>
                 </div>
               </div>
+              {saveError && (
+                <p
+                  role="alert"
+                  className="mt-4 text-sm text-destructive"
+                >
+                  {saveError}
+                </p>
+              )}
               <div className="flex gap-3 mt-5 pt-4 border-t border-border">
-                <Button onClick={handleSave}>
-                  {editingId ? 'Salvar alterações' : 'Adicionar serviço'}
+                <Button
+                  onClick={() => void handleSave()}
+                  disabled={isSaving} > {isSaving ? 'Salvando...' : editingId ? 'Salvar alterações' : 'Adicionar serviço'}
                 </Button>
                 <Button
                   variant="outline"
@@ -253,6 +366,7 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
                     setEditingId(null)
                     setForm(EMPTY_FORM)
                     setErrors({})
+                    setSaveError('')
                   }}
                 >
                   Cancelar
@@ -262,7 +376,12 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
           )}
 
           <div className="space-y-2">
-            {services.map((service) => (
+            {statusError && (
+              <p role="alert" className="mb-4 text-sm text-destructive">
+                {statusError}
+              </p>
+            )}
+            {(services ?? []).map((service) => (
               <div
                 key={service.id}
                 className="bg-card border border-border rounded-xl p-4 flex items-center gap-4 hover:shadow-sm transition-shadow"
@@ -270,8 +389,13 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <span className="font-medium text-foreground">{service.name}</span>
+                    {!service.active && (
+                      <Badge variant="muted">Inativo</Badge>
+                    )}
                     {service.popular && <Badge variant="primary">Popular</Badge>}
-                    <Badge variant="muted">{service.category}</Badge>
+                    <Badge variant="muted">
+                      {CATEGORY_LABELS[service.category]}
+                    </Badge>
                   </div>
                   <div className="flex items-center gap-4 text-xs text-muted-foreground">
                     <span>R$ {service.price.toFixed(2).replace('.', ',')}</span>
@@ -293,20 +417,14 @@ export default function ManageServices({ services, onUpdateServices }: ManageSer
                       />
                     </svg>
                   </button>
-                  <button
-                    onClick={() => handleDelete(service.id)}
-                    className="size-8 rounded-lg hover:bg-destructive/10 flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors"
-                    title="Remover"
-                  >
-                    <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={1.5}
-                        d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916"
-                      />
-                    </svg>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleStatus(service)}
+                      disabled={statusUpdatingId !== null}
+                      className="h-8 px-3 rounded-lg text-xs font-medium border border-border hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      title={service.active ? 'Desativar serviço' : 'Ativar serviço'} > {statusUpdatingId === service.id ? 'Atualizando...' : service.active
+                          ? 'Desativar' : 'Ativar'}
+                    </button>
                 </div>
               </div>
             ))}
