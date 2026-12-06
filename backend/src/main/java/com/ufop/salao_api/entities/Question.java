@@ -18,22 +18,32 @@ import jakarta.persistence.Table;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-@Entity 
-@Table (name = "questions")
-@Data 
-@NoArgsConstructor 
+@Entity
+@Table(name = "questions")
+@Data
+@NoArgsConstructor
 public class Question {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @ManyToOne 
+    @ManyToOne
     @JoinColumn(name = "client_id", nullable = false)
     private Client client;
 
+    @Column(name = "contact_name", length = 120)
+    private String contactName;
+
+    @Column(name = "contact_phone", length = 20)
+    private String contactPhone;
+
+    @Column(name = "contact_email", length = 150)
+    private String contactEmail;
+
     @Column(nullable = false)
-    private String pergunta; 
+    private String pergunta;
+
     private String resposta;
 
     @Enumerated(EnumType.STRING)
@@ -51,5 +61,12 @@ public class Question {
         this.pergunta = pergunta;
         this.status = QuestionStatus.PENDING;
         this.dataEnvio = LocalDate.now();
+    }
+
+    public Question(Client client, String pergunta, String contactName, String contactPhone, String contactEmail) {
+        this(client, pergunta);
+        this.contactName = contactName;
+        this.contactPhone = contactPhone;
+        this.contactEmail = contactEmail;
     }
 }
