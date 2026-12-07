@@ -1,4 +1,4 @@
-import { type ReactNode, forwardRef } from 'react'
+import { type ReactNode, forwardRef, useId } from 'react'
 import type { AppointmentStatus } from '../types'
 
 // ─── Button ──────────────────────────────────────────────────────────────────
@@ -88,15 +88,19 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, hint, className = '', ...props }, ref) => (
+  ({ label, error, hint, className = '', id, ...props }, ref) => {
+    const generatedId = useId()
+    const inputId = id ?? generatedId
+    return (
     <div className="flex flex-col gap-1">
       {label && (
-        <label className="text-sm font-medium text-foreground">
+        <label htmlFor={inputId} className="text-sm font-medium text-foreground">
           {label}
           {props.required && <span className="text-primary ml-0.5">*</span>}
         </label>
       )}
       <input
+        id={inputId}
         ref={ref}
         className={`h-10 px-3 rounded-lg border text-sm bg-card placeholder:text-muted-foreground transition-colors outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary ${
           error ? 'border-destructive' : 'border-border'
@@ -107,6 +111,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   )
+  }
 )
 Input.displayName = 'Input'
 

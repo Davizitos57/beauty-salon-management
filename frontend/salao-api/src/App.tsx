@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react'
 import { useQuestions } from './hooks/useQuestions'
 import { useQueryClient } from '@tanstack/react-query'
 import type {AppView, ClientView, AdminView} from "./types";
+import MySchedule from "./pages/admin/MySchedule";
+import MyData from "./pages/admin/MyData";
+import Professionals from "./pages/admin/Professionals";
+import FirstAccess from "./pages/admin/FirstAccess";
+import { allowedViews, resolveView } from './utils/access'
 import ClientLayout from "./components/ClientLayout";
 import AdminLayout from "./components/AdminLayout";
 import Home from "./pages/client/Home";
@@ -18,11 +23,15 @@ import { useService } from "./hooks/useService.ts";
 import { useAdminServices } from './hooks/useAdminServices'
 import { Service } from "./interfaces/Service.ts";
 import { loginAdmin, getAdminSession, logoutAdmin} from './services/auth'
+import type { Session } from './services/auth'
 
 const CLIENT_VIEWS: ClientView[] = ["home", "services", "booking", "questions"];
-const ADMIN_VIEWS: AdminView[] = ['admin-dashboard', 'admin-schedule', 'admin-manage-services', 'admin-questions', 'admin-reviews']
+const ADMIN_VIEWS: AdminView[] = ['admin-dashboard', 'admin-schedule', 'admin-manage-services', 'admin-questions', 'admin-reviews', 'admin-my-schedule', 'admin-professionals', 'admin-my-data']
 
 const ADMIN_VIEW_KEY = 'salao-admin-view'
+
+// dados do site público, iguais para qualquer visitante
+const PUBLIC_QUERIES = ['service-data', 'public-reviews']
 
 export default function App() {
   const [view, setView] = useState<AppView>(() => {
@@ -32,7 +41,11 @@ export default function App() {
     }
     return 'home'
   })
-  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const isLoggedIn = session !== null
+  const hasPanelAccess = session !== null && !session.mustChangePassword
+  const isAdmin = hasPanelAccess && session.role === 'ADMIN'
+  const [loginNotice, setLoginNotice] = useState('')
   const [restoringSession, setRestoringSession] = useState(true)
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
@@ -44,20 +57,20 @@ export default function App() {
     isLoading: loadingQuestions,
     isError: questionsError,
     refetch: refetchQuestions,
-  } = useQuestions(isAdminLoggedIn)
+  } = useQuestions(hasPanelAccess)
 
   useEffect(() => {
     let mounted = true
 
     getAdminSession()
-      .then(() => {
+      .then((restored) => {
         if (!mounted) return
 
-        setIsAdminLoggedIn(true)
+        setSession(restored)
       })
       .catch(() => {
         if (!mounted) return
-        setIsAdminLoggedIn(false)
+        setSession(null)
         sessionStorage.removeItem(ADMIN_VIEW_KEY)
       })
       .finally(() => {
@@ -71,11 +84,11 @@ export default function App() {
   }, [])
 
   const { services } = useService([]);
-  const {data: adminServices = [], isLoading: loadingAdminServices, isError: adminServicesError, refetch: refetchAdminServices} = useAdminServices(isAdminLoggedIn);
+  const {data: adminServices = [], isLoading: loadingAdminServices, isError: adminServicesError, refetch: refetchAdminServices} = useAdminServices(isAdmin);
   const popularServices = services.filter((s) => s.popular).slice(0, 3);
 
   const navigate = (v: AppView) => {
-    const nextView: AppView = v === 'admin-login' && isAdminLoggedIn ? 'admin-dashboard' : v
+    const nextView: AppView = v === 'admin-login' && isLoggedIn ? 'admin-dashboard' : v
     setView(nextView)
 
     if (ADMIN_VIEWS.includes(nextView as AdminView)) {
@@ -91,6 +104,16 @@ export default function App() {
     navigate("booking");
   };
 
+  // o próximo usuário não pode ver o que ficou em cache do anterior
+  const clearPrivateData = async () => {
+    const filters = {
+      predicate: (query: { queryKey: readonly unknown[] }) =>
+        !PUBLIC_QUERIES.includes(String(query.queryKey[0])),
+    }
+    await queryClient.cancelQueries(filters)
+    queryClient.removeQueries(filters)
+  }
+
   const handleAdminLogin = async (username: string, password: string): Promise<boolean> => {
     let loginRealizado = false
 
@@ -98,10 +121,13 @@ export default function App() {
       await loginAdmin(username, password)
       loginRealizado = true
 
-      await getAdminSession()
+      const logged = await getAdminSession()
+      await clearPrivateData()
 
-      setIsAdminLoggedIn(true)
-      navigate('admin-dashboard')
+      setLoginNotice('')
+      setSession(logged)
+      setView('admin-dashboard')
+      sessionStorage.setItem(ADMIN_VIEW_KEY, 'admin-dashboard')
 
       return true
     }
@@ -121,16 +147,9 @@ export default function App() {
   const handleLogout = async () => {
     try {
       await logoutAdmin()
-      await queryClient.cancelQueries({
-        queryKey: ['questions'],
-      })
-
-      queryClient.removeQueries({
-        queryKey: ['questions'],
-      })
-
-      setIsAdminLoggedIn(false)
+      setSession(null)
       navigate('home')
+      await clearPrivateData()
     }
     catch {
       window.alert(
@@ -139,7 +158,16 @@ export default function App() {
     }
   }
 
-  const pendingQuestionsCount = isAdminLoggedIn ? questions.filter((q) => q.status === 'PENDING').length : 0
+  // o backend já encerrou a sessão (senha ou e-mail mudaram)
+  const handleSessionEnded = (notice: string) => {
+    setLoginNotice(notice)
+    setSession(null)
+    navigate('admin-login')
+    setView('admin-login')
+    void clearPrivateData()
+  }
+
+  const pendingQuestionsCount = hasPanelAccess ? questions.filter((q) => q.status === 'PENDING').length : 0
   const isClientView = CLIENT_VIEWS.includes(view as ClientView);
 
   if (restoringSession && !isClientView) {
@@ -153,25 +181,45 @@ export default function App() {
   }
 
   if (view === "admin-login") {
-    return <Login onLogin={handleAdminLogin} onBack={() => navigate("home")} />;
+    return <Login notice={loginNotice} onLogin={handleAdminLogin} onBack={() => navigate("home")} />;
   }
 
   if (!isClientView) {
-    if (!isAdminLoggedIn) {
+    if (!session) {
       return (
-        <Login onLogin={handleAdminLogin} onBack={() => navigate("home")} />
+        <Login notice={loginNotice} onLogin={handleAdminLogin} onBack={() => navigate("home")} />
       );
     }
 
+    if (session.mustChangePassword) {
+      return (
+        <FirstAccess
+          name={session.name}
+          onLogout={handleLogout}
+          onChanged={() => handleSessionEnded('Senha alterada. Entre com a nova senha.')}
+        />
+      )
+    }
+
+    const hasProfile = session.professionalId != null
+    const adminView = resolveView(view as AdminView, session.role, hasProfile)
+    const professional =
+      session.role === 'PROFESSIONAL' && session.professionalId
+        ? { id: session.professionalId, serviceIds: session.serviceIds }
+        : undefined
+
     return (
       <AdminLayout
-        currentView={view as AdminView}
+        currentView={adminView}
+        views={allowedViews(session.role, hasProfile)}
+        professionalName={professional ? session.name : undefined}
         navigate={(v) => navigate(v)}
         onLogout={handleLogout}
         pendingCount={pendingQuestionsCount}
       >
-        {view === "admin-dashboard" && (
+        {adminView === "admin-dashboard" && (
           <Dashboard
+            professional={!isAdmin}
             navigate={(v) => navigate(v)}
             onOpenSchedule={(date) => {
               setScheduleDate(date);
@@ -185,8 +233,9 @@ export default function App() {
             }}
           />
         )}
-        {view === "admin-schedule" && (
+        {adminView === "admin-schedule" && (
           <Schedule
+            professional={professional}
             services={services}
             selectedAppointmentId={selectedAppointmentId}
             onSelectAppointment={setSelectedAppointmentId}
@@ -194,7 +243,7 @@ export default function App() {
             initialView="daily"
           />
         )}
-        {view === "admin-manage-services" && (
+        {adminView === "admin-manage-services" && (
           loadingAdminServices ? (
             <p className="p-6 text-muted-foreground">
               Carregando serviços...
@@ -217,7 +266,7 @@ export default function App() {
             <ManageServices services={adminServices} />
           )
         )}
-        {view === "admin-questions" && (
+        {adminView === "admin-questions" && (
           <ClientQuestions
             questions={questions}
             loading={loadingQuestions}
@@ -225,7 +274,21 @@ export default function App() {
             onRetry={() => void refetchQuestions()}
           />
         )}
-        {view === "admin-reviews" && <Reviews />}
+        {adminView === "admin-reviews" && <Reviews title={isAdmin ? undefined : "Minhas avaliações"} />}
+        {adminView === "admin-my-schedule" && <MySchedule />}
+        {adminView === "admin-professionals" && (
+          <Professionals
+            ownId={session.professionalId}
+            services={isAdmin ? adminServices : services}
+            readOnly={!isAdmin}
+          />
+        )}
+        {adminView === "admin-my-data" && (
+          <MyData
+            onSessionEnded={handleSessionEnded}
+            onSaved={() => void getAdminSession().then(setSession)}
+          />
+        )}
       </AdminLayout>
     );
   }

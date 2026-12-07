@@ -11,7 +11,7 @@ export const getAvailability = async (
     params:
       serviceIds.length === 1
         ? { serviceId: serviceIds[0], date, professionalId: professionalId || undefined }
-        : { serviceIds, date },
+        : { serviceIds, date, professionalId: professionalId || undefined },
     paramsSerializer: { indexes: null },
   });
   return response.data;

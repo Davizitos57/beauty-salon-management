@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { UserRound, Users } from 'lucide-react'
 import type { AdminView } from '../types'
 
 interface AdminLayoutProps {
@@ -7,6 +8,15 @@ interface AdminLayoutProps {
   navigate: (view: AdminView) => void
   onLogout: () => void
   pendingCount?: number
+  /** Telas que o perfil logado pode abrir */
+  views: AdminView[]
+  /** Preenchido quando quem está logada é uma profissional */
+  professionalName?: string
+}
+
+const PROFESSIONAL_LABELS: Partial<Record<AdminView, string>> = {
+  'admin-schedule': 'Minha agenda',
+  'admin-reviews': 'Minhas avaliações',
 }
 
 const navItems: {view: AdminView, label: string, icon: ReactNode}[] = [
@@ -86,9 +96,31 @@ const navItems: {view: AdminView, label: string, icon: ReactNode}[] = [
       </svg>
     ),
   },
+  { view: 'admin-professionals', label: 'Profissionais', icon: <Users className="size-5" /> },
+  { view: 'admin-my-data', label: 'Meus dados', icon: <UserRound className="size-5" /> },
+  {
+    view: 'admin-my-schedule',
+    label: 'Meu expediente',
+    icon: (
+      <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    ),
+  },
 ]
 
-function SidebarNav({currentView, navigate, onLogout, pendingCount, onClose}: {
+function itemsFor(views: AdminView[], professionalName?: string) {
+  return navItems
+    .filter((item) => views.includes(item.view))
+    .map((item) => ({
+      ...item,
+      label: (professionalName && PROFESSIONAL_LABELS[item.view]) || item.label,
+    }))
+}
+
+function SidebarNav({currentView, navigate, onLogout, pendingCount, views, professionalName, onClose}: {
+  views: AdminView[]
+  professionalName?: string
   currentView: AdminView
   navigate: (v: AdminView) => void
   onLogout: () => void
@@ -106,13 +138,16 @@ function SidebarNav({currentView, navigate, onLogout, pendingCount, onClose}: {
           />
 
           <span className="text-xs font-medium text-muted-foreground text-center">
-            Painel Administrativo
+            {professionalName ? 'Painel da Profissional' : 'Painel Administrativo'}
           </span>
+          {professionalName && (
+            <span className="text-sm font-semibold text-foreground text-center">{professionalName}</span>
+          )}
         </div>
     </div>
 
       <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-        {navItems.map(({ view, label, icon }) => (
+        {itemsFor(views, professionalName).map(({ view, label, icon }) => (
           <button
             key={view}
             onClick={() => {
@@ -154,7 +189,7 @@ function SidebarNav({currentView, navigate, onLogout, pendingCount, onClose}: {
   )
 }
 
-export default function AdminLayout({children, currentView, navigate, onLogout, pendingCount = 0}: AdminLayoutProps) {
+export default function AdminLayout({children, currentView, navigate, onLogout, pendingCount = 0, views, professionalName}: AdminLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   return (
@@ -162,6 +197,8 @@ export default function AdminLayout({children, currentView, navigate, onLogout, 
       {/* Desktop sidebar */}
       <aside className="hidden md:flex w-56 flex-col bg-card border-r border-border shrink-0">
         <SidebarNav
+          views={views}
+          professionalName={professionalName}
           currentView={currentView}
           navigate={navigate}
           onLogout={onLogout}
@@ -178,6 +215,8 @@ export default function AdminLayout({children, currentView, navigate, onLogout, 
           />
           <aside className="relative z-10 flex w-64 flex-col bg-card shadow-xl">
             <SidebarNav
+              views={views}
+              professionalName={professionalName}
               currentView={currentView}
               navigate={navigate}
               onLogout={onLogout}
@@ -206,7 +245,7 @@ export default function AdminLayout({children, currentView, navigate, onLogout, 
             </svg>
           </button>
           <div className="font-semibold text-foreground text-sm" style={{ fontFamily: 'var(--font-display)' }}>
-            {navItems.find((n) => n.view === currentView)?.label ?? 'Admin'}
+            {itemsFor(views, professionalName).find((n) => n.view === currentView)?.label ?? 'Admin'}
           </div>
           {pendingCount > 0 && currentView !== 'admin-questions' && (
             <div className="ml-auto size-6 bg-primary text-primary-foreground text-xs rounded-full flex items-center justify-center font-medium">

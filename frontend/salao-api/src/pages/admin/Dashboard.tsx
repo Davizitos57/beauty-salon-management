@@ -7,6 +7,8 @@ interface DashboardProps {
   navigate: (view: AdminView) => void
   onOpenSchedule: (date?: string) => void
   onSelectAppointment: (id: string, date?: string) => void
+  /** Visão de uma profissional: com as avaliações dela */
+  professional?: boolean
 }
 
 function formatDuration(minutes: number | null): string {
@@ -30,7 +32,7 @@ function formatReferenceDate(isoDate: string): string {
   })
 }
 
-export default function Dashboard({ navigate, onOpenSchedule, onSelectAppointment }: DashboardProps) {
+export default function Dashboard({ navigate, onOpenSchedule, onSelectAppointment, professional = false }: DashboardProps) {
   const { data, isLoading, isError, refetch } = useDashboard()
 
   if (isError) {
@@ -192,7 +194,7 @@ export default function Dashboard({ navigate, onOpenSchedule, onSelectAppointmen
               className="w-full text-left bg-card border border-border rounded-xl p-4 hover:border-primary/30 transition-colors group"
             >
               <div className="font-medium text-sm text-foreground group-hover:text-primary transition-colors">
-                Avaliações Recentes
+                {professional ? 'Minhas avaliações' : 'Avaliações Recentes'}
               </div>
               <div className="text-xs text-muted-foreground mt-0.5">
                 {placeholder

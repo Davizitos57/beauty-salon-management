@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { Button, Input } from '../../components/ui'
-import { Eye, EyeOff } from 'lucide-react'
+import PasswordInput from '../../components/PasswordInput'
 
 interface LoginProps {
   onLogin: (username: string, password: string) => Promise<boolean>
   onBack: () => void
+  /** Aviso exibido acima do formulário, ex.: senha alterada */
+  notice?: string
 }
 
-export default function Login({ onLogin, onBack }: LoginProps) {
-  const [showPassword, setShowPassword] = useState(false)
+export default function Login({ onLogin, onBack, notice }: LoginProps) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -63,14 +64,15 @@ export default function Login({ onLogin, onBack }: LoginProps) {
               className="w-64 max-w-full h-auto object-contain mx-auto"
             />
           </div>
-          <p className="text-muted-foreground text-sm mt-1">Área Administrativa</p>
+          <p className="text-muted-foreground text-sm mt-1">Área restrita</p>
         </div>
 
         <div className="bg-card border border-border rounded-2xl p-8 shadow-sm">
+          {notice && <p role="status" className="text-sm text-foreground mb-4">{notice}</p>}
           <form onSubmit={handleSubmit} className="space-y-4">
             <Input
-              label="Usuário"
-              placeholder="Usuário administrativo"
+              label="Usuário ou e-mail"
+              placeholder="admin ou seu e-mail"
               required
               value={username}
               onChange={(e) => {
@@ -78,41 +80,18 @@ export default function Login({ onLogin, onBack }: LoginProps) {
                 setError('')
               }}
             />
-            <div className="relative">
-              <Input
-                label="Senha"
-                type={showPassword ? 'text' : 'password'}
-                placeholder="••••••••"
-                required
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value)
-                  setError('')
-                }}
-                error={error}
-                autoFocus
-                className="pr-12"
-              />
-
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                title={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                aria-pressed={showPassword}
-                className="
-                  absolute right-3 top-[43px] -translate-y-1/2
-                  flex h-8 w-8 items-center justify-center
-                  rounded-md border-0 bg-transparent p-0 shadow-none
-                  text-muted-foreground transition-colors
-                  hover:text-foreground
-                  focus:outline-none
-                  focus-visible:outline-2 focus-visible:outline-primary
-                "
-              >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </div>
+            <PasswordInput
+              label="Senha"
+              placeholder="••••••••"
+              required
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                setError('')
+              }}
+              error={error}
+              autoFocus
+            />
             <Button type="submit" size="lg" className="w-full mt-2" loading={loading}>
               Entrar
             </Button>

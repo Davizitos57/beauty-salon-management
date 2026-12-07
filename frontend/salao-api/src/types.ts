@@ -15,5 +15,8 @@ export type AdminView =
   | 'admin-manage-services'
   | 'admin-questions'
   | 'admin-reviews'
+  | 'admin-my-schedule'
+  | 'admin-professionals'
+  | 'admin-my-data'
 
 export type AppView = ClientView | AdminView

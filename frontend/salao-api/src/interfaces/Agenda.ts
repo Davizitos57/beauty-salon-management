@@ -52,6 +52,8 @@ export interface AgendaAppointment {
   serviceNames: string
   professionalNames: string
   items: AgendaItem[]
+  /** Só na visão da profissional: há serviços de colegas neste agendamento */
+  shared?: boolean
 }
 
 export interface AgendaDay {

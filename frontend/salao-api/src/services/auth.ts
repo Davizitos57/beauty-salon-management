@@ -5,8 +5,18 @@ interface CsrfToken {
   headerName: string;
 }
 
-interface AdminSession {
+export type UserRole = "ADMIN" | "PROFESSIONAL";
+
+export interface Session {
   username: string;
+  role: UserRole;
+  name: string;
+  /** null só para a conta de emergência do ambiente */
+  professionalId: string | null;
+  /** Serviços que a profissional atende; vazio para o admin */
+  serviceIds: string[];
+  /** true enquanto a conta usa a senha padrão */
+  mustChangePassword?: boolean;
 }
 
 export async function getCsrfToken(): Promise<CsrfToken> {
@@ -32,11 +42,12 @@ export async function loginAdmin(username: string, password: string): Promise<vo
   await getCsrfToken();
 }
 
-export async function getAdminSession(): Promise<AdminSession> {
-  const response = await api.get<AdminSession>("/auth/me");
+export async function getAdminSession(): Promise<Session> {
+  const response = await api.get<Session>("/auth/me");
   const session = response.data;
 
-  if (!session || typeof session.username !== "string" || !session.username.trim()) {
+  if (!session || typeof session.username !== "string" || !session.username.trim() ||
+    (session.role !== "ADMIN" && session.role !== "PROFESSIONAL")) {
     throw new Error("Sessão administrativa inválida ou expirada");
   }
 

@@ -9,4 +9,14 @@ const api = axios.create({
   },
 });
 
+// O backend exige o token CSRF em toda alteração feita com sessão. Os POSTs públicos são
+// dispensados e os demais já o informam, então só PATCH, PUT e DELETE precisam disto.
+api.interceptors.request.use(async (config) => {
+  if (["patch", "put", "delete"].includes(config.method ?? "") && !config.headers.has("X-CSRF-TOKEN")) {
+    const { data } = await api.get<{ token: string; headerName: string }>("/csrf");
+    config.headers.set(data.headerName, data.token);
+  }
+  return config;
+});
+
 export default api;

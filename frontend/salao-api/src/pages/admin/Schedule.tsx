@@ -24,6 +24,13 @@ interface ScheduleProps {
   /** Dia (ISO) em que a agenda abre; padrão: hoje */
   initialDate?: string
   initialView?: ScheduleView
+  /** Preenchido quando quem usa a agenda é uma profissional */
+  professional?: LoggedProfessional
+}
+
+interface LoggedProfessional {
+  id: string
+  serviceIds: string[]
 }
 
 export type ScheduleView = 'daily' | 'weekly'
@@ -119,6 +126,7 @@ interface NewAppointmentPanelProps {
   defaultDate: string
   onCreated: (created: AppointmentCreated) => void
   onClose: () => void
+  professional?: LoggedProfessional
 }
 
 function NewAppointmentPanel({
@@ -126,6 +134,7 @@ function NewAppointmentPanel({
   defaultDate,
   onCreated,
   onClose,
+  professional,
 }: NewAppointmentPanelProps) {
   const [form, setForm] = useState<NewApptFormData>({ ...EMPTY_FORM, date: defaultDate })
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -139,11 +148,11 @@ function NewAppointmentPanel({
   const summary = summarizeSelection(selectedServices)
   const schedule = form.time ? buildSchedule(selectedServices, form.time) : []
 
-  const { data: professionals = [] } = useServiceProfessionals(singleServiceId)
+  const { data: professionals = [] } = useServiceProfessionals(professional ? '' : singleServiceId)
   const { data: availability, isLoading: loadingSlots } = useAvailability(
     form.serviceIds,
     form.date,
-    form.professionalId || undefined,
+    professional?.id ?? (form.professionalId || undefined),
   )
   const slots = availability?.availableTimes ?? []
 
@@ -192,12 +201,14 @@ function NewAppointmentPanel({
             ? [
                 {
                   serviceId: form.serviceIds[0],
-                  professionalId: form.professionalId || undefined,
+                  professionalId: professional?.id ?? (form.professionalId || undefined),
                   date: form.date,
                   startTime: form.time,
                 },
               ]
-            : buildSequentialItems(selectedServices, form.date, form.time),
+            : buildSequentialItems(selectedServices, form.date, form.time).map((item) =>
+                professional ? { ...item, professionalId: professional.id } : item,
+              ),
       })
       onCreated(created)
     } catch (error) {
@@ -270,7 +281,9 @@ function NewAppointmentPanel({
             Escolha um ou mais; são feitos em sequência (máx. {MAX_SERVICES}).
           </p>
           <div className="space-y-1.5">
-            {services.filter((s) => s.active !== false).map((s) => {
+            {services
+              .filter((s) => s.active !== false && (!professional || professional.serviceIds.includes(s.id)))
+              .map((s) => {
               const selected = form.serviceIds.includes(s.id)
               return (
                 <button
@@ -322,12 +335,12 @@ function NewAppointmentPanel({
         </div>
 
         {/* Professional */}
-        {form.serviceIds.length > 1 && (
+        {!professional && form.serviceIds.length > 1 && (
           <p className="text-xs text-muted-foreground">
             Com mais de um serviço, o sistema escolhe a profissional livre de cada serviço.
           </p>
         )}
-        {singleServiceId && (
+        {!professional && singleServiceId && (
           <div>
             <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
               Profissional
@@ -464,7 +477,7 @@ interface DetailPanelProps {
   /** Chamado após reagendar, com a nova data (ISO) e se a cliente tem e-mail para ser avisada */
   onRescheduled: (newDate: string, clientHasEmail: boolean) => void
   /** Chamado após confirmar, concluir ou cancelar com sucesso */
-  onStatusChanged: (status: BackendAppointmentStatus) => void
+  onStatusChanged: (status: BackendAppointmentStatus, notice: string) => void
 }
 
 function DetailPanel({ appointment, onClose, onRescheduled, onStatusChanged }: DetailPanelProps) {
@@ -517,8 +530,26 @@ function DetailPanel({ appointment, onClose, onRescheduled, onStatusChanged }: D
     setChangingTo(next)
     statusMutation.mutate(
       { id: appointment.id, status: next },
-      { onSuccess: () => onStatusChanged(next) },
+      {
+        onSuccess: (result: { clientNotified?: boolean | null } | undefined) =>
+          onStatusChanged(next, notificationNotice(result?.clientNotified)),
+      },
     )
+  }
+
+  const notificationNotice = (clientNotified: boolean | null | undefined) => {
+    if (clientNotified === true) return 'A cliente foi avisada por e-mail.'
+    if (clientNotified === false) {
+      const phone = appointment.client?.cellphoneNumber
+      return `Avise a cliente por telefone ou WhatsApp${phone ? ` (${phone})` : ''}.`
+    }
+    return ''
+  }
+
+  const openReschedule = () => {
+    // atendimento dividido: o dia é o mesmo, só o horário muda
+    if (appointment.shared) setNewDate(appointment.date)
+    setRescheduleMode(true)
   }
 
   // o backend também aceita confirmar a partir de "reagendado" (ex.: a cliente confirmou por telefone)
@@ -599,6 +630,9 @@ function DetailPanel({ appointment, onClose, onRescheduled, onStatusChanged }: D
               <li key={item.id} className="text-sm flex justify-between gap-3">
                 <div className="min-w-0">
                   <div className="font-medium text-foreground truncate">{item.serviceName}</div>
+                  {item.status === 'CANCELED' && (
+                    <div className="text-xs font-medium text-destructive">Serviço cancelado</div>
+                  )}
                   <div className="text-xs text-muted-foreground truncate">
                     {item.startDateTime.slice(11, 16)} · {item.professionalName}
                   </div>
@@ -635,6 +669,7 @@ function DetailPanel({ appointment, onClose, onRescheduled, onStatusChanged }: D
                 id="reschedule-date"
                 type="date"
                 value={newDate}
+                disabled={appointment.shared}
                 min={toDateStr(new Date())}
                 onChange={(e) => {
                   setNewDate(e.target.value)
@@ -673,6 +708,11 @@ function DetailPanel({ appointment, onClose, onRescheduled, onStatusChanged }: D
                   </div>
                 )}
               </div>
+            )}
+            {appointment.shared && (
+              <p className="text-xs text-muted-foreground">
+                Atendimento com mais de uma profissional: só o seu horário muda, e no mesmo dia.
+              </p>
             )}
             {appointment.items.length > 1 && (
               <p className="text-xs text-muted-foreground">
@@ -756,7 +796,7 @@ function DetailPanel({ appointment, onClose, onRescheduled, onStatusChanged }: D
               variant="outline"
               className="w-full"
               disabled={statusMutation.isPending}
-              onClick={() => setRescheduleMode(true)}
+              onClick={openReschedule}
             >
               Reagendar
             </Button>
@@ -768,7 +808,10 @@ function DetailPanel({ appointment, onClose, onRescheduled, onStatusChanged }: D
             loading={statusMutation.isPending && changingTo === 'DENIED'}
             disabled={statusMutation.isPending}
             onClick={() => {
-              if (window.confirm('Confirma o cancelamento deste agendamento?')) {
+              const warning = clientEmail
+                ? 'A cliente receberá um e-mail.'
+                : 'A cliente não tem e-mail: avise por telefone.'
+              if (window.confirm(`Confirma o cancelamento deste agendamento? ${warning}`)) {
                 changeStatus('DENIED')
               }
             }}
@@ -799,6 +842,7 @@ export default function Schedule({
   onSelectAppointment,
   initialDate,
   initialView = 'daily',
+  professional,
 }: ScheduleProps) {
   const [view, setView] = useState<ScheduleView>(initialView)
   const [selectedDate, setSelectedDate] = useState(initialDate ?? toDateStr(new Date()))
@@ -809,7 +853,8 @@ export default function Schedule({
   // o aviso some sozinho
   useEffect(() => {
     if (!notice) return
-    const timer = setTimeout(() => setNotice(''), 6000)
+    // instrução para ligar à cliente fica mais tempo na tela
+    const timer = setTimeout(() => setNotice(''), notice.includes('Avise') ? 30000 : 6000)
     return () => clearTimeout(timer)
   }, [notice])
 
@@ -844,11 +889,11 @@ export default function Schedule({
     setPanelMode('new-appointment')
   }
 
-  const handleStatusChanged = (next: BackendAppointmentStatus) => {
+  const handleStatusChanged = (next: BackendAppointmentStatus, detail: string) => {
     if (next === 'DENIED') {
       // cancelados saem da lista ("Todos" não os mostra): fecha o painel
       closePanel()
-      setNotice('Agendamento cancelado')
+      setNotice(detail ? `Agendamento cancelado. ${detail}` : 'Agendamento cancelado')
       return
     }
     // o atendimento pode sair da lista com o filtro atual: mostra todos
@@ -1147,6 +1192,7 @@ export default function Schedule({
         <div className="w-full md:w-80 bg-card border-l border-border flex flex-col shrink-0 overflow-hidden">
           {panelMode === 'new-appointment' && (
             <NewAppointmentPanel
+              professional={professional}
               services={services ?? []}
               defaultDate={selectedDate}
               onCreated={(created) => {

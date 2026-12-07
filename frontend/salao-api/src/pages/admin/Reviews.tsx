@@ -11,7 +11,7 @@ const formatDate = (dateStr: string) => {
   })
 }
 
-export default function Reviews() {
+export default function Reviews({ title = 'Avaliações' }: { title?: string }) {
   const [filter, setFilter] = useState<number | null>(null)
   const { data, isPending, isError, refetch } = useReviews()
 
@@ -21,7 +21,7 @@ export default function Reviews() {
         className="text-2xl font-semibold text-foreground"
         style={{ fontFamily: 'var(--font-display)' }}
       >
-        Avaliações
+        {title}
       </h1>
     </div>
   )
