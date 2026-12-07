@@ -1,11 +1,28 @@
 package com.ufop.salao_api.services;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
+
+import org.postgresql.util.PSQLException;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.ufop.salao_api.controllers.payloads.action.AppointmentActionPreviewResponse;
+import com.ufop.salao_api.controllers.payloads.review.PublicReviewListResponse;
+import com.ufop.salao_api.controllers.payloads.review.PublicReviewResponse;
 import com.ufop.salao_api.controllers.payloads.review.ReviewFormResponse;
 import com.ufop.salao_api.controllers.payloads.review.ReviewListResponse;
-import com.ufop.salao_api.controllers.payloads.review.PublicReviewResponse;
-import com.ufop.salao_api.controllers.payloads.review.PublicReviewListResponse;
 import com.ufop.salao_api.controllers.payloads.review.ReviewResponse;
 import com.ufop.salao_api.entities.Appointment;
 import com.ufop.salao_api.entities.AppointmentItem;
@@ -18,27 +35,11 @@ import com.ufop.salao_api.repositories.AppointmentRepository;
 import com.ufop.salao_api.repositories.ReviewRepository;
 import com.ufop.salao_api.services.token.AppointmentTokenPayload;
 import com.ufop.salao_api.services.token.AppointmentTokenService;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.beans.factory.annotation.Value;
-import org.postgresql.util.PSQLException;
-
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.time.Clock;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
 
 @Service
 public class ReviewService {
 
-    @Value("${app.reviews.include-demo:false}")
+    @Value("${app.review.include-demo:false}")
     private boolean includeDemo;
 
     private static final Set<UUID> DEMO_REVIEW_IDS = Set.of(
