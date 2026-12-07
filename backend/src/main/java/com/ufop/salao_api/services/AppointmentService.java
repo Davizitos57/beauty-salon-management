@@ -770,7 +770,7 @@ public class AppointmentService {
             @Override
             public void afterCommit() {
                 try {
-                    reviewRequestService.requestIfEligible(appointment, LocalDateTime.now(clock));
+                    reviewRequestService.requestIfEligible(appointment.getId(), LocalDateTime.now(clock));
                 } catch (Exception ex) {
                     log.error("Falha ao pedir avaliação do agendamento {}", appointment.getId(), ex);
                 }

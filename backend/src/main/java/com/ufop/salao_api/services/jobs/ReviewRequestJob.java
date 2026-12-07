@@ -32,7 +32,7 @@ public class ReviewRequestJob {
 
         for (Appointment appointment : candidates) {
             try {
-                requestService.requestIfEligible(appointment, now);
+                requestService.requestIfEligible(appointment.getId(), now);
             } catch (RuntimeException e) {
                 log.error("Falha ao pedir avaliação do agendamento {}", appointment.getReservationCode(), e);
             }

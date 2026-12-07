@@ -1,9 +1,9 @@
 package com.ufop.salao_api.services;
 
+import java.time.LocalDateTime;
+
 import com.ufop.salao_api.entities.Appointment;
 import com.ufop.salao_api.entities.enums.AppointmentStatus;
-
-import java.time.LocalDateTime;
 
 public final class ReviewEligibility {
 
@@ -11,12 +11,7 @@ public final class ReviewEligibility {
     }
 
     public static boolean isEligible(Appointment appointment, LocalDateTime now) {
-        AppointmentStatus status = appointment.getStatus();
-        if (status == AppointmentStatus.CONCLUDED) {
-            return true;
-        }
-        return status == AppointmentStatus.CONFIRMED
-                && !AppointmentSchedule.lastEnd(appointment).isAfter(now);
+        return appointment.getStatus() == AppointmentStatus.CONCLUDED;
     }
 
     public static boolean shouldRequestReview(Appointment appointment, LocalDateTime now) {

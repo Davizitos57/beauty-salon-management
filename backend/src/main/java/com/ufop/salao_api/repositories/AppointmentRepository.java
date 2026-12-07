@@ -1,21 +1,22 @@
 package com.ufop.salao_api.repositories;
 
-import org.springframework.data.jpa.repository.Lock;
-import jakarta.persistence.LockModeType;
-import java.util.Optional;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Component;
 
 import com.ufop.salao_api.entities.Appointment;
 import com.ufop.salao_api.entities.enums.AppointmentStatus;
+
+import jakarta.persistence.LockModeType;
 
 @Component
 public interface AppointmentRepository extends JpaRepository<Appointment, UUID> {
@@ -51,8 +52,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
         @Query("""
                 select a from Appointment a
                 where a.reviewRequestSentAt is null
-                and a.status in (com.ufop.salao_api.entities.enums.AppointmentStatus.CONCLUDED,
-                                com.ufop.salao_api.entities.enums.AppointmentStatus.CONFIRMED)
+                and a.status = com.ufop.salao_api.entities.enums.AppointmentStatus.CONCLUDED
                 and a.client.email is not null
                 and trim(a.client.email) <> ''
                 and lower(trim(a.client.email)) not like '%@example.com'
