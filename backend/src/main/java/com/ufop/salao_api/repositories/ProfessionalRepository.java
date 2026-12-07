@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface ProfessionalRepository extends JpaRepository<Professional, UUID> {
 
     Optional<Professional> findByEmailIgnoreCase(String email);
+
+    Optional<Professional> findByCellphoneNumber(String cellphoneNumber);
 }

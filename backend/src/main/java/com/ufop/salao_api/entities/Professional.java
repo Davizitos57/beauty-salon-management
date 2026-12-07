@@ -55,6 +55,14 @@ public class Professional {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** Acesso total ao painel; a profissional continua atendendo normalmente. */
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean admin;
+
+    /** Verdadeiro enquanto a conta usa a senha padrão. */
+    @Column(name = "must_change_password", nullable = false, columnDefinition = "boolean default false")
+    private boolean mustChangePassword;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;

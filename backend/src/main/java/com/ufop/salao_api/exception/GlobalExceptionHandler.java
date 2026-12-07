@@ -52,6 +52,16 @@ public class GlobalExceptionHandler {
         return problema;
     }
 
+    @ExceptionHandler(ConflictException.class)
+    public ProblemDetail tratarConflito(ConflictException exception) {
+        ProblemDetail problema = ProblemDetail.forStatus(HttpStatus.CONFLICT);
+
+        problema.setTitle("Operação não permitida");
+        problema.setDetail(exception.getMessage());
+
+        return problema;
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail tratarArgumentoInvalido(
             IllegalArgumentException exception) {

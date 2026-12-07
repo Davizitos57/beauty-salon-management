@@ -9,6 +9,8 @@ import java.util.UUID;
 
 public interface ScheduleRepository extends JpaRepository<Schedule, UUID> {
 
+    List<Schedule> findByProfessionalId(UUID professionalId);
+
     List<Schedule> findByProfessionalIdAndDayOfWeek(
             UUID professionalId,
             DayOfWeek dayOfWeek

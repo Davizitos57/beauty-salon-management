@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email/layout :: layout(preheader=${'Horário cancelado: ' + date + ' às ' + startTime}, content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+
+    <table th:replace="~{email/layout :: pill('Horário cancelado')}"></table>
+
+    <h1 class="title" style="margin:20px 0 12px 0; font-family:'Playfair Display', Georgia, 'Times New Roman', serif; font-size:34px; line-height:40px; font-weight:600; color:#202718;">
+        Seu horário foi <span style="color:#5F7426;">cancelado</span>
+    </h1>
+
+    <p style="margin:0 0 24px 0; font-size:16px; line-height:26px; color:#5F6B52;">
+        Olá, <strong style="color:#202718;" th:text="${clientName}">Cliente</strong>! Precisamos cancelar o horário
+        abaixo. Pedimos desculpas pelo transtorno.
+    </p>
+
+    <table th:replace="~{email/layout :: details}"></table>
+
+    <div th:if="${!remaining.isEmpty()}" style="margin-top:20px; font-size:15px; line-height:24px; color:#202718;">
+        <strong>Continua marcado</strong> (<span th:text="${remainingDate}">01/01/2026</span>):
+        <div th:each="item : ${remaining}" style="color:#5F6B52;"
+             th:text="${item.serviceName + ' com ' + item.professionalName + ', ' + item.timeRange}">Serviço</div>
+    </div>
+
+    <p style="margin:20px 0 0 0; font-size:14px; line-height:22px; color:#6B7560;">
+        Para marcar um novo horário, entre em contato com o salão ou agende pelo nosso site.
+    </p>
+
+</th:block>
+</body>
+</html>

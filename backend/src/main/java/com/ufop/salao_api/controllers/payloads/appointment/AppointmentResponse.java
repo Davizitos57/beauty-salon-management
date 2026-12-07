@@ -17,8 +17,15 @@ public record AppointmentResponse(
     String generalObservation,
     LocalDateTime createdAt,
     List<ItemSummary> items,
-    BigDecimal totalPrice
+    BigDecimal totalPrice,
+    /** Só em cancelamentos: a cliente recebeu o e-mail de aviso? */
+    Boolean clientNotified
 ) {
+
+    public AppointmentResponse withClientNotified(Boolean notified) {
+        return new AppointmentResponse(id, reservationCode, client, status, generalObservation, createdAt,
+                items, totalPrice, notified);
+    }
 
     public static AppointmentResponse from(Appointment appointment) {
 
@@ -56,7 +63,8 @@ public record AppointmentResponse(
             appointment.getGeneralObservation(),
             appointment.getCreatedAt(),
             items,
-            totalPrice
+            totalPrice,
+            null
         );
     }
 

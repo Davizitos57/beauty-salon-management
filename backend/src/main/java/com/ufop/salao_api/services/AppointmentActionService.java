@@ -43,7 +43,7 @@ public class AppointmentActionService {
         requireStatusAction(payload);
         Appointment appointment = loadMatching(payload);
 
-        List<AppointmentItem> items = AppointmentSchedule.sortedItems(appointment);
+        List<AppointmentItem> items = AppointmentSchedule.activeItems(appointment);
         LocalDateTime start = items.get(0).getStartDateTime();
         LocalDateTime end = AppointmentSchedule.lastEnd(appointment);
 

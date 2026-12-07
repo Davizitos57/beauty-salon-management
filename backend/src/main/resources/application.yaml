@@ -4,9 +4,9 @@ spring:
 
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: ${SPRING_DATABASE_URL}
-    username: ${SPRING_DATABASE_USERNAME}
-    password: ${SPRING_DATABASE_PASSWORD}
+    url: ${SPRING_DATABASE_URL:jdbc:postgresql://localhost:5433/beauty_salon_db}
+    username: ${SPRING_DATABASE_USERNAME:myuser}
+    password: ${SPRING_DATABASE_PASSWORD:secret}
 
   docker:
     compose:
@@ -34,6 +34,8 @@ server:
   port: 8081
 app:
   timezone: ${APP_TIMEZONE:America/Sao_Paulo}
+  professionals:
+    default-password: ${APP_DEFAULT_PROFESSIONAL_PASSWORD:12345678}
   frontend-url: ${APP_FRONTEND_URL:http://localhost:5173}
   seed:
     enabled: ${APP_SEED_ENABLED:false}
@@ -44,3 +46,7 @@ app:
   review:
     fixed-delay: ${APP_REVIEW_FIXED_DELAY:PT15M}
     include-demo: ${APP_REVIEWS_INCLUDE_DEMO:false}
+
+ADMIN_USERNAME:
+ADMIN_PASSWORD:
+APPOINTMENT_TOKEN_SECRET:
