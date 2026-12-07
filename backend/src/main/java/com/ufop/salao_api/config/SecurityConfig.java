@@ -1,6 +1,9 @@
 
 package com.ufop.salao_api.config;
 
+import com.ufop.salao_api.repositories.ProfessionalRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -15,10 +18,14 @@ import jakarta.servlet.http.HttpServletResponse;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http)
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+            ProfessionalRepository professionalRepository,
+            @Value("${ADMIN_USERNAME}") String environmentAdmin)
             throws Exception {
 
         http
+            .addFilterBefore(new AccountStateFilter(professionalRepository, environmentAdmin),
+                    AuthorizationFilter.class)
             .cors(Customizer.withDefaults())
             .csrf(csrf -> csrf.ignoringRequestMatchers(
                     PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/appointments"),
@@ -49,6 +56,30 @@ public class SecurityConfig {
 
                     .requestMatchers("/error")
                     .permitAll()
+
+                    // área da profissional: liberada rota a rota, com o filtro por dona nos controllers
+                    .requestMatchers("/me", "/me/password", "/me/schedule")
+                    .hasAnyRole("ADMIN", "PROFESSIONAL")
+                    .requestMatchers(HttpMethod.GET,
+                            "/auth/me",
+                            "/dashboard",
+                            "/appointments/agenda",
+                            "/appointments/*/history",
+                            "/appointments/*/reschedule-availability",
+                            "/business-hours",
+                            "/reviews",
+                            // só a lista; sem admin, o controller devolve a versão reduzida
+                            "/professionals",
+                            "/questions",
+                            "/questions/*",
+                            "/questions/search/status"
+                    ).hasAnyRole("ADMIN", "PROFESSIONAL")
+
+                    .requestMatchers(HttpMethod.PATCH,
+                            "/appointments/*/status",
+                            "/appointments/*/reschedule",
+                            "/questions/*/answer"
+                    ).hasAnyRole("ADMIN", "PROFESSIONAL")
 
                     .anyRequest()
                     .hasRole("ADMIN")

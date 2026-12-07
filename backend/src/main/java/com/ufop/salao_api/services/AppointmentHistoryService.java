@@ -1,5 +1,6 @@
 package com.ufop.salao_api.services;
 
+import com.ufop.salao_api.entities.enums.AppointmentItemStatus;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -60,6 +61,15 @@ public class AppointmentHistoryService {
         AppointmentHistory history = new AppointmentHistory(appointment, AppointmentHistoryType.NOTES_UPDATED, null, null, null,
                 null, null, null, "Observações do agendamento alteradas");
 
+        return appointmentHistoryRepository.save(history);
+    }
+
+    @Transactional
+    public AppointmentHistory registrarAcaoDaProfissional(Appointment appointment, AppointmentStatus previousStatus,
+            String professionalName, AppointmentItemStatus itemStatus) {
+        AppointmentHistory history = new AppointmentHistory(appointment, AppointmentHistoryType.STATUS_CHANGED,
+                previousStatus, appointment.getStatus(), null, null, null, null,
+                professionalName + " marcou os próprios serviços como " + itemStatus.getName());
         return appointmentHistoryRepository.save(history);
     }
 

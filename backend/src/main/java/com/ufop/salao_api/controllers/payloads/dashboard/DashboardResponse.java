@@ -26,7 +26,7 @@ public record DashboardResponse(
         BigDecimal weekRevenue,
         List<StatusCount> statusSummary,
         List<DashboardAppointmentItem> todayAgenda,
-        long pendingQuestions,
+        Long pendingQuestions,
         ReviewSummary reviews
 ) {
 }

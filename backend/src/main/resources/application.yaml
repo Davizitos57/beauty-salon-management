@@ -34,6 +34,8 @@ server:
   port: 8081
 app:
   timezone: ${APP_TIMEZONE:America/Sao_Paulo}
+  professionals:
+    default-password: ${APP_DEFAULT_PROFESSIONAL_PASSWORD:}
   frontend-url: ${APP_FRONTEND_URL:http://localhost:5173}
   seed:
     enabled: ${APP_SEED_ENABLED:false}

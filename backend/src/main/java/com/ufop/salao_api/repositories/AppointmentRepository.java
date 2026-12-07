@@ -1,5 +1,8 @@
 package com.ufop.salao_api.repositories;
 
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -59,4 +62,27 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
                 """)
         List<Appointment> findReviewRequestCandidates(@Param("startOfDay") LocalDateTime startOfDay, @Param("now") LocalDateTime now);
         long countByStatus(AppointmentStatus status);
+
+        /** Trava a linha até o fim da transação, para ações simultâneas não se sobrescreverem. */
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("select a from Appointment a where a.id = :id")
+        Optional<Appointment> lockById(@Param("id") UUID id);
+
+        @EntityGraph(attributePaths = "items")
+        @Query("""
+                select a from Appointment a
+                where exists (select 1 from AppointmentItem i where i.appointment = a
+                        and i.professional.id = :professionalId
+                        and i.startDateTime >= :from and i.startDateTime < :to)
+                """)
+        List<Appointment> findByProfessionalItemInRange(@Param("professionalId") UUID professionalId,
+                        @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+        @EntityGraph(attributePaths = "items")
+        @Query("""
+                select a from Appointment a
+                where exists (select 1 from AppointmentItem i where i.appointment = a
+                        and i.professional.id = :professionalId)
+                """)
+        List<Appointment> findByProfessional(@Param("professionalId") UUID professionalId);
 }

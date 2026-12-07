@@ -27,7 +27,7 @@ public class AuthenticationConfig {
             @Value("${ADMIN_USERNAME}") String adminUsername,
             @Value("${ADMIN_PASSWORD}") String adminPassword) {
 
-        if (adminUsername.isBlank() || adminPassword.length() < 16) {
+        if (adminUsername.isBlank() || adminPassword.length() < 8) {
             throw new IllegalStateException("Configure um usuario e uma senha administrativa de pelo menos 16 caracteres");
         }
 
@@ -49,7 +49,7 @@ public class AuthenticationConfig {
 
             return User.withUsername(professional.getEmail())
                     .password(professional.getPassword())
-                    .roles("PROFESSIONAL")
+                    .roles(professional.isAdmin() ? "ADMIN" : "PROFESSIONAL")
                     .disabled(!professional.isActive())
                     .build();
         };

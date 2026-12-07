@@ -28,6 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(DashboardController.class)
+@org.springframework.context.annotation.Import(com.ufop.salao_api.services.CurrentUser.class)
 @WithMockUser(username = "elisete", roles = "ADMIN")
 class DashboardControllerTest {
 
@@ -36,6 +37,9 @@ class DashboardControllerTest {
 
     @MockitoBean
     private DashboardService dashboardService;
+
+    @MockitoBean
+    private com.ufop.salao_api.repositories.ProfessionalRepository professionalRepository;
 
     private static DashboardResponse sampleResponse() {
         LocalDate today = LocalDate.of(2026, 11, 26);
@@ -46,7 +50,7 @@ class DashboardControllerTest {
                 .map(s -> new StatusCount(s, 0))
                 .toList();
         return new DashboardResponse(today, LocalDate.of(2026, 11, 23), LocalDate.of(2026, 11, 29),
-                1, 1, 0, new BigDecimal("130.50"), summary, List.of(item), 2, new ReviewSummary(4.9, 128));
+                1, 1, 0, new BigDecimal("130.50"), summary, List.of(item), 2L, new ReviewSummary(4.9, 128));
     }
 
     @Test

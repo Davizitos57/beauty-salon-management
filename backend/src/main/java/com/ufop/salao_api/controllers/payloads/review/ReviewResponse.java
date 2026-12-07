@@ -1,5 +1,6 @@
 package com.ufop.salao_api.controllers.payloads.review;
 
+import com.ufop.salao_api.entities.Appointment;
 import com.ufop.salao_api.entities.Review;
 import com.ufop.salao_api.services.AppointmentSchedule;
 
@@ -18,7 +19,10 @@ public record ReviewResponse(
 ) {
 
     public static ReviewResponse from(Review review) {
-        var appointment = review.getAppointment();
+        return from(review, review.getAppointment());
+    }
+
+    public static ReviewResponse from(Review review, Appointment appointment) {
         return new ReviewResponse(
                 review.getId(),
                 appointment.getClient().getName(),

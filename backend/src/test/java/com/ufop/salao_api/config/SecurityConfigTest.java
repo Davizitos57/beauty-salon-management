@@ -54,7 +54,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({DashboardController.class, ServiceController.class, QuestionController.class, CsrfController.class, AuthController.class})
-@Import({SecurityConfig.class, AuthenticationConfig.class, CorsConfig.class})
+@Import({SecurityConfig.class, AuthenticationConfig.class, CorsConfig.class,
+        com.ufop.salao_api.services.CurrentUser.class})
 @TestPropertySource(properties = {"ADMIN_USERNAME=elisete", "ADMIN_PASSWORD=senha-administrativa-segura-123", "app.frontend-url=http://localhost:5174"})
 class SecurityConfigTest {
 
@@ -121,10 +122,10 @@ class SecurityConfigTest {
         }
 
         @Test
-        void profissionalNaoPodeAcessarDashboard() throws Exception {
+        void profissionalNaoPodeAcessarGestaoDeServicos() throws Exception {
                 configurarProfissional("profissional@teste.com", true);
 
-                mockMvc.perform(get("/dashboard")
+                mockMvc.perform(get("/services/admin")
                                 .with(httpBasic(
                                         "profissional@teste.com",
                                         "senha-profissional"

@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface ProfessionalServiceRepository extends JpaRepository<ProfessionalService, UUID> {
 
     List<ProfessionalService> findByServiceId(UUID serviceId);
+
+    List<ProfessionalService> findByProfessionalId(UUID professionalId);
 }

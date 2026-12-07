@@ -1,5 +1,6 @@
 package com.ufop.salao_api.services.templates;
 
+import com.ufop.salao_api.entities.enums.AppointmentItemStatus;
 import com.ufop.salao_api.entities.Appointment;
 import com.ufop.salao_api.entities.AppointmentItem;
 import com.ufop.salao_api.services.AppointmentSchedule;
@@ -75,7 +76,7 @@ public class AppointmentEmailTemplate {
 
 
     public String reminderHtml(Appointment appointment, String confirmUrl, String cancelUrl, Instant expiresAt) {
-        Context context = baseContext(appointment, appointment.getItems());
+        Context context = baseContext(appointment, AppointmentSchedule.activeItems(appointment));
         context.setVariable("confirmUrl", confirmUrl);
         context.setVariable("cancelUrl", cancelUrl);
         context.setVariable("expiresAt", formatExpires(expiresAt));
@@ -83,7 +84,7 @@ public class AppointmentEmailTemplate {
     }
 
     public String reminderText(Appointment appointment, String confirmUrl, String cancelUrl, Instant expiresAt) {
-        List<AppointmentItem> items = appointment.getItems();
+        List<AppointmentItem> items = AppointmentSchedule.activeItems(appointment);
         return """
                 Olá, %s! Tudo bem?
 
@@ -118,13 +119,13 @@ public class AppointmentEmailTemplate {
 
 
     public String reviewRequestHtml(Appointment appointment, String reviewUrl) {
-        Context context = baseContext(appointment, appointment.getItems());
+        Context context = baseContext(appointment, AppointmentSchedule.activeItems(appointment));
         context.setVariable("reviewUrl", reviewUrl);
         return templateEngine.process("email/review-request", context);
     }
 
     public String reviewRequestText(Appointment appointment, String reviewUrl) {
-        List<AppointmentItem> items = appointment.getItems();
+        List<AppointmentItem> items = AppointmentSchedule.activeItems(appointment);
         return """
                 Olá, %s! Tudo bem?
 
@@ -154,7 +155,16 @@ public class AppointmentEmailTemplate {
 
     public String rescheduledHtml(Appointment appointment, LocalDateTime previousStart, String reason,
                                   String confirmUrl, String cancelUrl, Instant expiresAt) {
+        return rescheduledHtml(appointment, previousStart,
+                firstStart(AppointmentSchedule.activeItems(appointment)), reason, confirmUrl, cancelUrl, expiresAt);
+    }
+
+    public String rescheduledHtml(Appointment appointment, LocalDateTime previousStart, LocalDateTime newStart,
+                                  String reason, String confirmUrl, String cancelUrl, Instant expiresAt) {
         Context context = rescheduledContext(appointment, previousStart, reason);
+        context.setVariable("date", newStart.format(DATE));
+        context.setVariable("weekday", newStart.format(WEEKDAY));
+        context.setVariable("startTime", newStart.format(TIME));
         context.setVariable("hasActions", confirmUrl != null && cancelUrl != null);
         context.setVariable("confirmUrl", confirmUrl);
         context.setVariable("cancelUrl", cancelUrl);
@@ -164,7 +174,13 @@ public class AppointmentEmailTemplate {
 
     public String rescheduledText(Appointment appointment, LocalDateTime previousStart, String reason,
                                   String confirmUrl, String cancelUrl, Instant expiresAt) {
-        List<AppointmentItem> items = appointment.getItems();
+        return rescheduledText(appointment, previousStart,
+                firstStart(AppointmentSchedule.activeItems(appointment)), reason, confirmUrl, cancelUrl, expiresAt);
+    }
+
+    public String rescheduledText(Appointment appointment, LocalDateTime previousStart, LocalDateTime newStart,
+                                  String reason, String confirmUrl, String cancelUrl, Instant expiresAt) {
+        List<AppointmentItem> items = AppointmentSchedule.activeItems(appointment);
         String reasonBlock = normalize(reason) == null ? "" : "Motivo: " + normalize(reason) + "\n\n";
         String actions = confirmUrl != null && cancelUrl != null
                 ? """
@@ -201,19 +217,65 @@ public class AppointmentEmailTemplate {
                 appointment.getClient().getName(),
                 appointment.getReservationCode(),
                 previousStart.format(DATE), previousStart.format(WEEKDAY), previousStart.format(TIME),
-                formatDate(items), formatWeekday(items), firstStart(items).format(TIME),
+                newStart.format(DATE), newStart.format(WEEKDAY), newStart.format(TIME),
                 itemsText(items) + reasonBlock,
                 actions
         );
     }
 
     private Context rescheduledContext(Appointment appointment, LocalDateTime previousStart, String reason) {
-        Context context = baseContext(appointment, appointment.getItems());
+        Context context = baseContext(appointment, AppointmentSchedule.activeItems(appointment));
         context.setVariable("previousDate", previousStart.format(DATE));
         context.setVariable("previousWeekday", previousStart.format(WEEKDAY));
         context.setVariable("previousTime", previousStart.format(TIME));
         context.setVariable("reason", normalize(reason));
         return context;
+    }
+
+    public String canceledHtml(Appointment appointment, List<AppointmentItem> canceledItems) {
+        Context context = baseContext(appointment, canceledItems);
+        List<AppointmentItem> remaining = remainingItems(appointment, canceledItems);
+        context.setVariable("remaining", remaining.isEmpty() ? List.of() : itemViews(remaining));
+        context.setVariable("remainingDate", remaining.isEmpty() ? null : formatDate(remaining));
+        return templateEngine.process("email/appointment-canceled", context);
+    }
+
+    public String canceledText(Appointment appointment, List<AppointmentItem> canceledItems) {
+        List<AppointmentItem> remaining = remainingItems(appointment, canceledItems);
+        String remainingBlock = remaining.isEmpty()
+                ? ""
+                : "Continua marcado:\n\nData: " + formatDate(remaining) + "\n" + itemsText(remaining);
+        return """
+                Olá, %s! Tudo bem?
+
+                Precisamos cancelar um horário seu no Salão da Elisete.
+                Pedimos desculpas pelo transtorno.
+
+                Código da reserva: %s
+
+                Cancelado:
+
+                Data: %s (%s)
+                %s%s
+                Para marcar um novo horário, entre em contato com o salão
+                ou agende pelo nosso site.
+
+                Atenciosamente,
+                Equipe Salão da Elisete
+                """.formatted(
+                appointment.getClient().getName(),
+                appointment.getReservationCode(),
+                formatDate(canceledItems),
+                formatWeekday(canceledItems),
+                itemsText(canceledItems),
+                remainingBlock
+        );
+    }
+
+    private static List<AppointmentItem> remainingItems(Appointment appointment, List<AppointmentItem> canceled) {
+        return appointment.getItems().stream()
+                .filter(item -> item.getStatus() != AppointmentItemStatus.CANCELED && !canceled.contains(item))
+                .toList();
     }
 
     private static String normalize(String text) {

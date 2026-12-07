@@ -106,6 +106,36 @@ public class AppointmentNotificationService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean sendRescheduled(Appointment appointment, LocalDateTime previousStart, String reason) {
+        return rescheduled(appointment, previousStart, null, reason);
+    }
+
+    /** Reagendamento de parte do atendimento: {@code newStart} é o novo horário do serviço movido. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean sendRescheduled(Appointment appointment, LocalDateTime previousStart, LocalDateTime newStart,
+                                   String reason) {
+        return rescheduled(appointment, previousStart, newStart, reason);
+    }
+
+    /** Avisa o que foi cancelado pelo salão e o que continua marcado. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean sendCanceled(Appointment appointment, List<AppointmentItem> canceledItems) {
+        if (!hasEmail(appointment) || isFictitious(appointment)) {
+            return false;
+        }
+        Email email = new Email();
+        email.setEmailTo(appointment.getClient().getEmail());
+        email.setSubject("Horário cancelado - Salão da Elisete");
+        email.setText(emailTemplate.canceledText(appointment, canceledItems));
+        email.setHtml(emailTemplate.canceledHtml(appointment, canceledItems));
+        return emailService.sendEmail(email).getStatusEmail() == StatusEmail.SENT;
+    }
+
+    private static boolean isFictitious(Appointment appointment) {
+        return appointment.getClient().getEmail().trim().toLowerCase().endsWith("@example.com");
+    }
+
+    private boolean rescheduled(Appointment appointment, LocalDateTime previousStart, LocalDateTime newStart,
+                                String reason) {
         if (!hasEmail(appointment)) {
             return false;
         }
@@ -126,8 +156,13 @@ public class AppointmentNotificationService {
         Email email = new Email();
         email.setEmailTo(appointment.getClient().getEmail());
         email.setSubject("Seu horário foi alterado - Salão da Elisete");
-        email.setText(emailTemplate.rescheduledText(appointment, previousStart, reason, confirmUrl, cancelUrl, expiresAt));
-        email.setHtml(emailTemplate.rescheduledHtml(appointment, previousStart, reason, confirmUrl, cancelUrl, expiresAt));
+        if (newStart == null) {
+            email.setText(emailTemplate.rescheduledText(appointment, previousStart, reason, confirmUrl, cancelUrl, expiresAt));
+            email.setHtml(emailTemplate.rescheduledHtml(appointment, previousStart, reason, confirmUrl, cancelUrl, expiresAt));
+        } else {
+            email.setText(emailTemplate.rescheduledText(appointment, previousStart, newStart, reason, confirmUrl, cancelUrl, expiresAt));
+            email.setHtml(emailTemplate.rescheduledHtml(appointment, previousStart, newStart, reason, confirmUrl, cancelUrl, expiresAt));
+        }
 
         return emailService.sendEmail(email).getStatusEmail() == StatusEmail.SENT;
     }

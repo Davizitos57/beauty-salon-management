@@ -28,7 +28,9 @@ public record AgendaAppointment(
         Client client,
         String serviceNames,
         String professionalNames,
-        List<Item> items
+        List<Item> items,
+        /** Só na visão da profissional: há serviços de colegas neste agendamento. */
+        boolean shared
 ) {
 
     public record Client(UUID id, String name, String cellphoneNumber, String email) {
@@ -65,6 +67,10 @@ public record AgendaAppointment(
     }
 
     public static AgendaAppointment from(Appointment a) {
+        return from(a, false);
+    }
+
+    public static AgendaAppointment from(Appointment a, boolean shared) {
         List<Item> items = AppointmentSchedule.sortedItems(a).stream().map(Item::from).toList();
 
         BigDecimal totalPrice = items.stream()
@@ -93,7 +99,8 @@ public record AgendaAppointment(
                 client,
                 joinDistinct(items.stream().map(Item::serviceName).toList()),
                 joinDistinct(items.stream().map(Item::professionalName).toList()),
-                items
+                items,
+                shared
         );
     }
 

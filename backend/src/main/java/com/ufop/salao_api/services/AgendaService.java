@@ -1,5 +1,6 @@
 package com.ufop.salao_api.services;
 
+import java.util.HashSet;
 import com.ufop.salao_api.controllers.payloads.agenda.AgendaAppointment;
 import com.ufop.salao_api.controllers.payloads.agenda.AgendaDay;
 import com.ufop.salao_api.controllers.payloads.agenda.AgendaResponse;
@@ -39,6 +40,18 @@ public class AgendaService {
     @Transactional(readOnly = true)
     public AgendaResponse getAgenda(AgendaView view, LocalDate date, Collection<AppointmentStatus> statuses,
                                     UUID professionalId) {
+        return build(view, date, statuses, professionalId, null);
+    }
+
+    /** Agenda de uma profissional: só os serviços, horários e valores dela. */
+    @Transactional(readOnly = true)
+    public AgendaResponse getProfessionalAgenda(AgendaView view, LocalDate date,
+                                                Collection<AppointmentStatus> statuses, UUID professionalId) {
+        return build(view, date, statuses, null, professionalId);
+    }
+
+    private AgendaResponse build(AgendaView view, LocalDate date, Collection<AppointmentStatus> statuses,
+                                 UUID professionalFilter, UUID scope) {
         AgendaView resolvedView = view != null ? view : AgendaView.DAILY;
         LocalDate reference = date != null ? date : LocalDate.now(clock);
         LocalDate start = resolvedView == AgendaView.WEEKLY
@@ -55,13 +68,27 @@ public class AgendaService {
                 ? EnumSet.complementOf(EnumSet.of(AppointmentStatus.DENIED))
                 : filter;
 
-        List<Appointment> found = appointmentRepository
-                .findByFirstStartInRange(start.atStartOfDay(), end.plusDays(1).atStartOfDay()).stream()
-                .filter(a -> !a.getItems().isEmpty())
-                .filter(a -> professionalId == null || a.getItems().stream().anyMatch(i ->
-                        i.getProfessional() != null && professionalId.equals(i.getProfessional().getId())))
-                .toList();
-
+        Set<UUID> shared = new HashSet<>();
+        List<Appointment> found;
+        if (scope == null) {
+            found = appointmentRepository
+                    .findByFirstStartInRange(start.atStartOfDay(), end.plusDays(1).atStartOfDay()).stream()
+                    .filter(a -> !a.getItems().isEmpty())
+                    .filter(a -> professionalFilter == null || a.getItems().stream().anyMatch(i ->
+                            i.getProfessional() != null && professionalFilter.equals(i.getProfessional().getId())))
+                    .toList();
+        } else {
+            found = appointmentRepository
+                    .findByProfessionalItemInRange(scope, start.atStartOfDay(), end.plusDays(1).atStartOfDay())
+                    .stream()
+                    .peek(a -> {
+                        if (ProfessionalView.isShared(a, scope)) {
+                            shared.add(a.getId());
+                        }
+                    })
+                    .map(a -> ProfessionalView.of(a, scope))
+                    .toList();
+        }
         Map<LocalDate, List<Appointment>> byDay = found.stream()
                 .collect(Collectors.groupingBy(a -> AppointmentSchedule.firstStart(a).toLocalDate()));
 
@@ -71,7 +98,7 @@ public class AgendaService {
                     List<AgendaAppointment> listed = ofDay.stream()
                             .filter(a -> visible.contains(a.getStatus()))
                             .sorted(Comparator.comparing(AppointmentSchedule::firstStart))
-                            .map(AgendaAppointment::from)
+                            .map(a -> AgendaAppointment.from(a, shared.contains(a.getId())))
                             .toList();
                     return new AgendaDay(day, AgendaSummary.of(ofDay), listed);
                 })

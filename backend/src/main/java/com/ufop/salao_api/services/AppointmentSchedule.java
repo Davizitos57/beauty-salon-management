@@ -1,5 +1,6 @@
 package com.ufop.salao_api.services;
 
+import com.ufop.salao_api.entities.enums.AppointmentItemStatus;
 import com.ufop.salao_api.entities.Appointment;
 import com.ufop.salao_api.entities.AppointmentItem;
 
@@ -33,6 +34,14 @@ public final class AppointmentSchedule {
                 .toList();
     }
 
+    /** Itens não cancelados; se todos foram cancelados, devolve todos. */
+    public static List<AppointmentItem> activeItems(Appointment appointment) {
+        List<AppointmentItem> active = appointment.getItems().stream()
+                .filter(item -> item.getStatus() != AppointmentItemStatus.CANCELED)
+                .toList();
+        return sortedItems(active.isEmpty() ? appointment.getItems() : active);
+    }
+
     /** Início do primeiro serviço do agendamento. */
     public static LocalDateTime firstStart(Appointment appointment) {
         return sortedItems(appointment).get(0).getStartDateTime();
@@ -57,14 +66,14 @@ public final class AppointmentSchedule {
     }
 
     public static String serviceNames(Appointment appointment) {
-        return sortedItems(appointment).stream()
+        return activeItems(appointment).stream()
                 .map(item -> item.getService().getName())
                 .distinct()
                 .collect(Collectors.joining(", "));
     }
 
     public static String professionalNames(Appointment appointment) {
-        return sortedItems(appointment).stream()
+        return activeItems(appointment).stream()
                 .map(item -> item.getProfessional().getName())
                 .distinct()
                 .collect(Collectors.joining(", "));

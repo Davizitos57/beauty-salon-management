@@ -13,6 +13,11 @@ public interface AppointmentItemRepository extends JpaRepository<AppointmentItem
 
     List<AppointmentItem> findByAppointmentId(UUID appointmentId);
 
+    boolean existsByAppointmentIdAndProfessionalId(UUID appointmentId, UUID professionalId);
+
+    List<AppointmentItem> findByProfessionalIdAndStartDateTimeAfterAndStatusIn(UUID professionalId,
+        LocalDateTime after, java.util.Collection<AppointmentItemStatus> statuses);
+
     boolean existsByProfessionalIdAndStartDateTimeLessThanAndEndDateTimeGreaterThanAndStatusNot(UUID professionalId, LocalDateTime endDateTime, LocalDateTime startDateTime,
         AppointmentItemStatus status);
 

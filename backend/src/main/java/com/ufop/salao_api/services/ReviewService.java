@@ -1,5 +1,6 @@
 package com.ufop.salao_api.services;
 
+import java.util.function.Function;
 import com.ufop.salao_api.controllers.payloads.action.AppointmentActionPreviewResponse;
 import com.ufop.salao_api.controllers.payloads.review.ReviewFormResponse;
 import com.ufop.salao_api.controllers.payloads.review.ReviewListResponse;
@@ -115,8 +116,17 @@ public class ReviewService {
 
     @Transactional(readOnly = true)
     public ReviewListResponse listar() {
-        List<Review> reviews = reviewRepository.findAllByOrderByDataPostagemDesc();
+        return resumir(reviewRepository.findAllByOrderByDataPostagemDesc(), ReviewResponse::from);
+    }
 
+    /** Avaliações dos atendimentos da profissional, mostrando só os serviços dela. */
+    @Transactional(readOnly = true)
+    public ReviewListResponse listar(UUID professionalId) {
+        return resumir(reviewRepository.findByProfessional(professionalId), review -> ReviewResponse.from(
+                review, ProfessionalView.of(review.getAppointment(), professionalId)));
+    }
+
+    private ReviewListResponse resumir(List<Review> reviews, Function<Review, ReviewResponse> toResponse) {
         Map<Integer, Long> distribution = new LinkedHashMap<>();
         for (int n = 5; n >= 1; n--) {
             distribution.put(n, 0L);
@@ -128,7 +138,7 @@ public class ReviewService {
                         .setScale(1, RoundingMode.HALF_UP).doubleValue();
 
         return new ReviewListResponse(average, reviews.size(), distribution,
-                reviews.stream().map(ReviewResponse::from).toList());
+                reviews.stream().map(toResponse).toList());
     }
 
     @Transactional(readOnly = true)

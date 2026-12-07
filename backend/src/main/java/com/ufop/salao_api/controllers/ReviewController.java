@@ -1,5 +1,7 @@
 package com.ufop.salao_api.controllers;
 
+import com.ufop.salao_api.services.CurrentUser;
+import org.springframework.security.core.Authentication;
 import com.ufop.salao_api.controllers.payloads.review.ReviewFormResponse;
 import com.ufop.salao_api.controllers.payloads.review.ReviewListResponse;
 import com.ufop.salao_api.controllers.payloads.review.ReviewRequest;
@@ -23,8 +25,11 @@ public class ReviewController {
 
     private final ReviewService reviewService;
 
-    public ReviewController(ReviewService reviewService) {
+    private final CurrentUser currentUser;
+
+    public ReviewController(ReviewService reviewService, CurrentUser currentUser) {
         this.reviewService = reviewService;
+        this.currentUser = currentUser;
     }
 
     @GetMapping("/form")
@@ -39,8 +44,10 @@ public class ReviewController {
     }
 
     @GetMapping
-    public ResponseEntity<ReviewListResponse> listar() {
-        return ResponseEntity.ok(reviewService.listar());
+    public ResponseEntity<ReviewListResponse> listar(Authentication authentication) {
+        return ResponseEntity.ok(currentUser.professional(authentication)
+                .map(professional -> reviewService.listar(professional.getId()))
+                .orElseGet(reviewService::listar));
     }
 
     @GetMapping("/public")
