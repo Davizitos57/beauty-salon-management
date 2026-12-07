@@ -59,6 +59,28 @@ describe('AppointmentAction', () => {
     expect(executeAction).not.toHaveBeenCalled()
   })
 
+  it('agendamento reagendado permite confirmar e avisa que o horário mudou', async () => {
+    vi.mocked(fetchActionPreview).mockResolvedValue({ ...preview, status: 'RESCHEDULED' })
+    renderPage()
+
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmar presença?' })
+    expect(within(dialog).getByRole('button', { name: 'Sim, confirmar presença' })).toBeEnabled()
+    expect(screen.getByText(/O salão alterou o horário do seu atendimento/)).toBeInTheDocument()
+  })
+
+  it('link antigo (410 STALE) orienta a usar o e-mail de alteração de horário', async () => {
+    vi.mocked(fetchActionPreview).mockRejectedValue(
+      makeError({
+        status: 410,
+        data: { code: 'STALE', detail: 'Este link não é mais válido porque o agendamento foi alterado.' },
+      }),
+    )
+    renderPage()
+
+    expect(await screen.findByText('Link desatualizado')).toBeInTheDocument()
+    expect(screen.getByText(/use os botões dele/)).toBeInTheDocument()
+  })
+
   it('confirmar executa a ação uma vez e mostra sucesso', async () => {
     vi.mocked(fetchActionPreview).mockResolvedValue(preview)
     vi.mocked(executeAction).mockResolvedValue({

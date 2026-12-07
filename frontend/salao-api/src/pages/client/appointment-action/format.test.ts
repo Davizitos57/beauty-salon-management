@@ -59,6 +59,16 @@ describe('errorMessage', () => {
   it('usa texto padrão para rede', () => {
     expect(errorMessage('NETWORK').description).toBe('Verifique sua conexão e tente novamente.')
   })
+  it('link desatualizado manda usar o e-mail de alteração de horário', () => {
+    const { title, description } = errorMessage(
+      'STALE',
+      'Este link não é mais válido porque o agendamento foi alterado.',
+    )
+
+    expect(title).toBe('Link desatualizado')
+    expect(description).toContain('o agendamento foi alterado.')
+    expect(description).toContain('use os botões dele')
+  })
   it('usa texto padrão para os demais', () => {
     expect(errorMessage('STALE').description).toBe(
       'Entre em contato com o salão informando o código da reserva.',
