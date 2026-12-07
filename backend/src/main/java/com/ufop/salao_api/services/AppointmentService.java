@@ -40,6 +40,7 @@ import com.ufop.salao_api.repositories.ProfessionalRepository;
 import com.ufop.salao_api.repositories.ProfessionalServiceRepository;
 import com.ufop.salao_api.repositories.ScheduleRepository;
 import com.ufop.salao_api.repositories.ServiceRepository;
+import com.ufop.salao_api.repositories.BusinessHoursRepository;
 
 @Service
 public class AppointmentService {
@@ -54,6 +55,7 @@ public class AppointmentService {
     private final AppointmentHistoryService appointmentHistoryService;
     private final AppointmentNotificationService appointmentNotificationService;
     private final ReviewRequestService reviewRequestService;
+    private final BusinessHoursRepository businessHoursRepository;
     private final Clock clock;
 
     public AppointmentService(AppointmentRepository repository,
@@ -66,6 +68,7 @@ public class AppointmentService {
             AppointmentHistoryService appointmentHistoryService,
             AppointmentNotificationService appointmentNotificationService,
             ReviewRequestService reviewRequestService,
+            BusinessHoursRepository businessHoursRepository,
             Clock clock) {
         this.repository = repository;
         this.appointmentItemRepository = appointmentItemRepository;
@@ -77,12 +80,14 @@ public class AppointmentService {
         this.appointmentHistoryService = appointmentHistoryService;
         this.appointmentNotificationService = appointmentNotificationService;
         this.reviewRequestService = reviewRequestService;
+        this.businessHoursRepository = businessHoursRepository;
         this.clock = clock;
     }
 
     public static final int MAX_SERVICES_PER_APPOINTMENT = 5;
 
     private static final Logger log = LoggerFactory.getLogger(AppointmentService.class);
+    private record Expediente(LocalTime inicio, LocalTime fim) {}
 
     @Transactional
     public Appointment createAppointment(AppointmentRequest request) {
@@ -151,11 +156,13 @@ public class AppointmentService {
 
     @Transactional(readOnly = true)
     public AvailabilityResponse getAvailableTimes(UUID serviceId, LocalDate date, UUID professionalId) {
-        SalonService service = serviceRepository.findById(serviceId).orElseThrow(() -> new RecursoNaoEncontradoException("Serviço não encontrado"));
+        SalonService service = serviceRepository.findById(serviceId)
+            .orElseThrow(() -> new RecursoNaoEncontradoException("Serviço não encontrado"));
 
         if (!service.isActive()) {
             throw new IllegalArgumentException("Serviço inativo");
         }
+
         if (service.getDuration() == null || service.getDuration() <= 0) {
             throw new IllegalArgumentException("Duração do serviço inválida");
         }
@@ -169,35 +176,29 @@ public class AppointmentService {
 
         for (ProfessionalService professionalService : professionalServices) {
             Professional professional = professionalService.getProfessional();
+
             if (professional == null || !professional.isActive()) {
                 continue;
             }
+
             UUID currentProfessionalId = professional.getId();
+
             if (professionalId != null && !professionalId.equals(currentProfessionalId)) {
                 continue;
             }
-            List<Schedule> schedules = scheduleRepository.findByProfessionalIdAndDayOfWeek(currentProfessionalId, dayOfWeek);
 
-            for (Schedule schedule : schedules) {
-                if (!schedule.isActive()) {
-                    continue;
-                }
-
-                if (schedule.isBlocked()) {
-                    continue;
-                }
-
-                LocalTime start = schedule.getStartTime();
-                LocalTime end = schedule.getEndTime();
-                LocalTime current = start;
+            for (Expediente expediente : horariosEfetivos(currentProfessionalId, dayOfWeek)) {
+                LocalDateTime current = date.atTime(expediente.inicio());
+                LocalDateTime end = date.atTime(expediente.fim());
 
                 while (!current.plusMinutes(durationMinutes).isAfter(end)) {
-                    LocalDateTime appointmentStart = LocalDateTime.of(date, current);
-                    LocalDateTime appointmentEnd = appointmentStart.plusMinutes(durationMinutes);
-                    boolean hasConflict = hasAppointmentConflict(currentProfessionalId, appointmentStart, appointmentEnd, null);
-                    if (appointmentStart.isAfter(now) && !hasConflict) {
-                        availableTimes.add(current);
+                    LocalDateTime appointmentEnd = current.plusMinutes(durationMinutes);
+                    boolean hasConflict = hasAppointmentConflict(currentProfessionalId, current, appointmentEnd, null);
+
+                    if (current.isAfter(now) && !hasConflict) {
+                        availableTimes.add(current.toLocalTime());
                     }
+
                     current = current.plusMinutes(durationMinutes);
                 }
             }
@@ -206,7 +207,6 @@ public class AppointmentService {
         availableTimes = availableTimes.stream().distinct().sorted().toList();
         return new AvailabilityResponse(date, serviceId, durationMinutes, availableTimes);
     }
-
 
     private AppointmentItem montarItem(Appointment appointment, AppointmentItemRequest request, List<AppointmentItem> itensPreparados) {
         if (request == null || request.serviceId() == null || request.date() == null || request.startTime() == null) {
@@ -287,9 +287,12 @@ public class AppointmentService {
     }
 
     private boolean dentroDoExpediente(UUID professionalId, LocalDateTime inicio, LocalDateTime fim) {
-        return scheduleRepository.findByProfessionalIdAndDayOfWeek(professionalId, inicio.getDayOfWeek()).stream()
-            .anyMatch(schedule -> schedule.isActive() && !schedule.isBlocked() && schedule.getStartTime() != null && schedule.getEndTime() != null
-                && !inicio.toLocalTime().isBefore(schedule.getStartTime()) && !fim.toLocalTime().isAfter(schedule.getEndTime()));
+        if (!inicio.toLocalDate().equals(fim.toLocalDate()) || !fim.isAfter(inicio)) {
+            return false;
+        }
+        return horariosEfetivos(professionalId, inicio.getDayOfWeek()).stream()
+            .anyMatch(expediente -> !inicio.toLocalTime().isBefore(expediente.inicio()) && !fim.toLocalTime().isAfter(expediente.fim())
+        );
     }
 
     private boolean sobrepoeItemDaReserva(UUID professionalId, LocalDateTime inicio, LocalDateTime fim,
@@ -429,14 +432,14 @@ public class AppointmentService {
     }
 
     private List<LocalDateTime> candidatosDe(List<UUID> professionalIds, LocalDate date, int passoMinutos) {
+        if (passoMinutos <= 0) {
+            throw new IllegalArgumentException("O intervalo entre horários deve ser positivo.");
+        }
         TreeSet<LocalDateTime> candidatos = new TreeSet<>();
         for (UUID professionalId : professionalIds) {
-            for (Schedule schedule : scheduleRepository.findByProfessionalIdAndDayOfWeek(professionalId, date.getDayOfWeek())) {
-                if (!schedule.isActive() || schedule.isBlocked() || schedule.getStartTime() == null || schedule.getEndTime() == null) {
-                    continue;
-                }
-                LocalDateTime atual = date.atTime(schedule.getStartTime());
-                LocalDateTime limite = date.atTime(schedule.getEndTime());
+            for (Expediente expediente : horariosEfetivos(professionalId, date.getDayOfWeek())) {
+                LocalDateTime atual = date.atTime(expediente.inicio());
+                LocalDateTime limite = date.atTime(expediente.fim());
                 while (atual.isBefore(limite)) {
                     candidatos.add(atual);
                     atual = atual.plusMinutes(passoMinutos);
@@ -602,8 +605,7 @@ public class AppointmentService {
             case RESCHEDULED -> throw new IllegalArgumentException("Reagendamento não disponível neste endpoint");
         };
 
-        List<AppointmentItem> itens =
-            appointmentItemRepository.findByAppointmentId(id);
+        List<AppointmentItem> itens = appointmentItemRepository.findByAppointmentId(id);
 
         if (itens.isEmpty()) {
             throw new IllegalStateException("O agendamento não possui serviços associados");
@@ -632,5 +634,32 @@ public class AppointmentService {
             });
         }
         return atualizado;
+    }
+
+    private List<Expediente> horariosEfetivos(UUID professionalId, DayOfWeek dayOfWeek) {
+        var funcionamento = businessHoursRepository.findById(dayOfWeek).orElse(null);
+
+        if (funcionamento == null || !funcionamento.isOpen() || funcionamento.getStartTime() == null || funcionamento.getEndTime() == null
+            || !funcionamento.getStartTime().isBefore(funcionamento.getEndTime())) {
+            return List.of();
+        }
+
+        List<Expediente> expedientes = new ArrayList<>();
+
+        List<Schedule> schedules = scheduleRepository.findByProfessionalIdAndDayOfWeek(professionalId, dayOfWeek);
+        for (Schedule schedule : schedules) {
+
+            if (!schedule.isActive() || schedule.isBlocked() || schedule.getStartTime() == null || schedule.getEndTime() == null) {
+                continue;
+            }
+            LocalTime inicio = schedule.getStartTime().isAfter(funcionamento.getStartTime()) ? schedule.getStartTime() : funcionamento.getStartTime();
+            LocalTime fim = schedule.getEndTime().isBefore(funcionamento.getEndTime()) ? schedule.getEndTime() : funcionamento.getEndTime();
+
+            if (inicio.isBefore(fim)) {
+                expedientes.add(new Expediente(inicio, fim));
+            }
+        }
+
+        return expedientes;
     }
 }
