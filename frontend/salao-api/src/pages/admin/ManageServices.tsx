@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Button, Input, Textarea, Badge } from '../../components/ui'
-import { BUSINESS_HOURS } from '../../data'
+import type { BusinessHours } from '@/interfaces/BusinessHours'
+import { updateBusinessHours } from '@/services/businessHoursApi'
+import { useBusinessHours } from '@/hooks/useBusinessHours'
 import { Service } from '@/interfaces/Service'
 import { useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
@@ -25,6 +27,16 @@ const CATEGORY_LABELS: Record<Service['category'], string> = {
   EYEBROW: 'Sobrancelhas',
 }
 
+const DAY_LABELS: Record<BusinessHours['dayOfWeek'], string> = {
+  MONDAY: 'Segunda-feira',
+  TUESDAY: 'Terça-feira',
+  WEDNESDAY: 'Quarta-feira',
+  THURSDAY: 'Quinta-feira',
+  FRIDAY: 'Sexta-feira',
+  SATURDAY: 'Sábado',
+  SUNDAY: 'Domingo',
+}
+
 const EMPTY_FORM: ServiceFormData = {
   name: '',
   description: '',
@@ -40,8 +52,12 @@ export default function ManageServices({ services }: ManageServicesProps) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState<ServiceFormData>(EMPTY_FORM)
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [hours, setHours] = useState(BUSINESS_HOURS)
+  const hoursQuery = useBusinessHours(tab === 'hours')
+  const [hoursDraft, setHoursDraft] = useState<BusinessHours[] | null>(null)
+  const hours = hoursDraft ?? hoursQuery.data ?? []
   const [hoursSaved, setHoursSaved] = useState(false)
+  const [isSavingHours, setIsSavingHours] = useState(false)
+  const [hoursError, setHoursError] = useState('')
   const queryClient = useQueryClient()
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
@@ -210,9 +226,56 @@ export default function ManageServices({ services }: ManageServicesProps) {
     }
   }
 
-  const handleSaveHours = () => {
-    setHoursSaved(true)
-    setTimeout(() => setHoursSaved(false), 2000)
+  const updateHour = (dayOfWeek: BusinessHours['dayOfWeek'], changes: Partial<BusinessHours>) => {
+    setHoursDraft((previous) => (previous ?? hoursQuery.data ?? []).map((hour) =>
+      hour.dayOfWeek === dayOfWeek ? { ...hour, ...changes } : hour
+    ))
+    setHoursSaved(false)
+    setHoursError('')
+  }
+
+  const handleSaveHours = async () => {
+    if (isSavingHours || !hoursDraft || hours.length !== 7) return
+
+    setHoursSaved(false)
+    setHoursError('')
+
+    for (const hour of hours) {
+      if (!hour.open) continue
+
+      if (!hour.startTime || !hour.endTime || hour.startTime.slice(0, 5) >= hour.endTime.slice(0, 5)) {
+        setHoursError(`${DAY_LABELS[hour.dayOfWeek]}: informe uma abertura anterior ao fechamento.`)
+        return
+      }
+    }
+
+    const days = hours.map((hour) => ({
+      ...hour,
+      startTime: hour.open ? hour.startTime : null,
+      endTime: hour.open ? hour.endTime : null,
+    }))
+
+    setIsSavingHours(true)
+
+    try {
+      const updated = await updateBusinessHours(days)
+      await queryClient.cancelQueries({ queryKey: ['business-hours'] })
+      queryClient.setQueryData(['business-hours'], updated)
+      setHoursDraft(null)
+      setHoursSaved(true)
+      // O expediente afeta consultas de disponibilidade em outras telas.
+      void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'business-hours' })
+    }
+    catch (error) {
+      const status = isAxiosError(error) ? error.response?.status : undefined
+
+      if (status === 400) setHoursError('Horários inválidos. Verifique os campos informados.')
+      else if (status === 401 || status === 403) setHoursError('Não foi possível autorizar a operação. Verifique sua sessão.')
+      else setHoursError('Não foi possível salvar os horários. Tente novamente.')
+    }
+    finally {
+      setIsSavingHours(false)
+    }
   }
 
   return (
@@ -435,21 +498,28 @@ export default function ManageServices({ services }: ManageServicesProps) {
       {/* Hours tab */}
       {tab === 'hours' && (
         <div className="bg-card border border-border rounded-xl overflow-hidden">
-          {hours.map((h, i) => (
+          {hoursQuery.isPending && (
+            <p className="px-5 py-4 text-sm text-muted-foreground">Carregando horários...</p>
+          )}
+          {hoursQuery.isError && (
+            <div className="px-5 py-4 space-y-3">
+              <p role="alert" className="text-sm text-destructive">Não foi possível carregar os horários de funcionamento.</p>
+              <Button size="sm" variant="outline" onClick={() => void hoursQuery.refetch()}>Tentar novamente</Button>
+            </div>
+          )}
+          {!hoursQuery.isError && hours.map((h, i) => (
             <div
-              key={h.day}
+              key={h.dayOfWeek}
               className={`flex items-center gap-4 px-5 py-4 ${i > 0 ? 'border-t border-border' : ''}`}
             >
-              <div className="w-36 text-sm font-medium text-foreground shrink-0">{h.day}</div>
+              <div className="w-36 text-sm font-medium text-foreground shrink-0">{DAY_LABELS[h.dayOfWeek]}</div>
               <label className="flex items-center gap-2 cursor-pointer shrink-0">
                 <input
                   type="checkbox"
                   checked={h.open}
-                  onChange={(e) => {
-                    const updated = [...hours]
-                    updated[i] = { ...updated[i], open: e.target.checked }
-                    setHours(updated)
-                  }}
+                  disabled={isSavingHours}
+                  aria-label={`${DAY_LABELS[h.dayOfWeek]}: aberto`}
+                  onChange={(e) => updateHour(h.dayOfWeek, { open: e.target.checked })}
                   className="size-4 rounded"
                   style={{ accentColor: 'oklch(0.60 0.09 12)' }}
                 />
@@ -461,37 +531,44 @@ export default function ManageServices({ services }: ManageServicesProps) {
                 <div className="flex items-center gap-2 ml-auto">
                   <input
                     type="time"
-                    value={h.start}
-                    onChange={(e) => {
-                      const updated = [...hours]
-                      updated[i] = { ...updated[i], start: e.target.value }
-                      setHours(updated)
-                    }}
+                    value={h.startTime?.slice(0, 5) ?? ''}
+                    disabled={isSavingHours}
+                    aria-label={`${DAY_LABELS[h.dayOfWeek]}: abertura`}
+                    onChange={(e) => updateHour(h.dayOfWeek, { startTime: e.target.value || null })}
                     className="h-8 px-2 text-sm rounded-lg border border-border bg-card focus:outline-none focus:ring-2 focus:ring-primary/40"
                   />
                   <span className="text-muted-foreground text-sm">até</span>
                   <input
                     type="time"
-                    value={h.end}
-                    onChange={(e) => {
-                      const updated = [...hours]
-                      updated[i] = { ...updated[i], end: e.target.value }
-                      setHours(updated)
-                    }}
+                    value={h.endTime?.slice(0, 5) ?? ''}
+                    disabled={isSavingHours}
+                    aria-label={`${DAY_LABELS[h.dayOfWeek]}: fechamento`}
+                    onChange={(e) => updateHour(h.dayOfWeek, { endTime: e.target.value || null })}
                     className="h-8 px-2 text-sm rounded-lg border border-border bg-card focus:outline-none focus:ring-2 focus:ring-primary/40"
                   />
                 </div>
               )}
             </div>
           ))}
-          <div className="px-5 py-4 border-t border-border flex items-center gap-3">
-            <Button size="sm" onClick={handleSaveHours}>
-              {hoursSaved ? '✓ Salvo!' : 'Salvar horários'}
-            </Button>
-            {hoursSaved && (
-              <span className="text-xs text-success">Horários atualizados com sucesso.</span>
-            )}
-          </div>
+          {hours.length === 7 && !hoursQuery.isError && (
+            <div className="px-5 py-4 border-t border-border space-y-3">
+              {hoursError && <p role="alert" className="text-sm text-destructive">{hoursError}</p>}
+              <p className="text-xs text-muted-foreground">Alterações afetam novas reservas e reagendamentos, sem cancelar agendamentos existentes.</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button size="sm" onClick={() => void handleSaveHours()} disabled={isSavingHours || !hoursDraft}>
+                  {isSavingHours ? 'Salvando...' : hoursSaved ? '✓ Salvo!' : 'Salvar horários'}
+                </Button>
+                {hoursDraft && (
+                  <Button size="sm" variant="outline" disabled={isSavingHours} onClick={() => {
+                    setHoursDraft(null)
+                    setHoursSaved(false)
+                    setHoursError('')
+                  }}>Descartar alterações</Button>
+                )}
+                {hoursSaved && <span role="status" className="text-xs text-success">Horários atualizados com sucesso.</span>}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
