@@ -264,7 +264,7 @@ export default function ManageServices({ services }: ManageServicesProps) {
       setHoursDraft(null)
       setHoursSaved(true)
       // O expediente afeta consultas de disponibilidade em outras telas.
-      void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'business-hours' })
+      void queryClient.invalidateQueries({ queryKey: ['availability-data'] })
     }
     catch (error) {
       const status = isAxiosError(error) ? error.response?.status : undefined
