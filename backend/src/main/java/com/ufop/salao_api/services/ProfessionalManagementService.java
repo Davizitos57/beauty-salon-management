@@ -1,29 +1,49 @@
 package com.ufop.salao_api.services;
 
-import com.ufop.salao_api.controllers.payloads.professional.ProfessionalRequest;
-import com.ufop.salao_api.controllers.payloads.professional.ProfileRequest;
-import com.ufop.salao_api.controllers.payloads.professional.ScheduleSlot;
-import com.ufop.salao_api.entities.*;
-import com.ufop.salao_api.entities.enums.AppointmentItemStatus;
-import com.ufop.salao_api.exception.ConflictException;
-import com.ufop.salao_api.exception.RecursoNaoEncontradoException;
-import com.ufop.salao_api.repositories.*;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.time.*;
-import java.time.format.DateTimeFormatter;
-import java.util.*;
-import java.util.stream.Collectors;
+import com.ufop.salao_api.controllers.payloads.professional.ProfessionalRequest;
+import com.ufop.salao_api.controllers.payloads.professional.ProfileRequest;
+import com.ufop.salao_api.controllers.payloads.professional.ScheduleSlot;
+import com.ufop.salao_api.entities.AppointmentItem;
+import com.ufop.salao_api.entities.Professional;
+import com.ufop.salao_api.entities.ProfessionalService;
+import com.ufop.salao_api.entities.SalonService;
+import com.ufop.salao_api.entities.Schedule;
+import com.ufop.salao_api.entities.enums.AppointmentItemStatus;
+import com.ufop.salao_api.exception.ConflictException;
+import com.ufop.salao_api.exception.RecursoNaoEncontradoException;
+import com.ufop.salao_api.repositories.AppointmentItemRepository;
+import com.ufop.salao_api.repositories.BusinessHoursRepository;
+import com.ufop.salao_api.repositories.ProfessionalRepository;
+import com.ufop.salao_api.repositories.ProfessionalServiceRepository;
+import com.ufop.salao_api.repositories.ScheduleRepository;
+import com.ufop.salao_api.repositories.ServiceRepository;
 
 @Service
 public class ProfessionalManagementService {
 
     private static final int MIN_PASSWORD = 8;
     private static final int MAX_PASSWORD_BYTES = 72;
+    private static final String FALLBACK_PASSWORD = "12345678";
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm");
     private static final Map<DayOfWeek, String> DAYS = Map.of(
             DayOfWeek.MONDAY, "Segunda-feira", DayOfWeek.TUESDAY, "Terça-feira",
@@ -78,13 +98,12 @@ public class ProfessionalManagementService {
 
     @Transactional
     public Professional create(ProfessionalRequest request) {
-        requireDefaultPassword();
         List<SalonService> services = servicesOf(request.serviceIds());
 
         Professional professional = new Professional();
         applyProfile(professional, request.name(), request.email(), request.cellphoneNumber());
         professional.setAdmin(request.admin());
-        professional.setPassword(passwordEncoder.encode(defaultPassword));
+        professional.setPassword(passwordEncoder.encode(resolveDefaultPassword()));
         professional.setMustChangePassword(true);
 
         Professional saved = professionalRepository.save(professional);
@@ -142,13 +161,13 @@ public class ProfessionalManagementService {
         if (id.equals(actingId)) {
             throw new IllegalArgumentException("Para a própria conta, use a troca de senha");
         }
-        requireDefaultPassword();
+
         Professional professional = findById(id);
-        professional.setPassword(passwordEncoder.encode(defaultPassword));
+        professional.setPassword(passwordEncoder.encode(resolveDefaultPassword()));
         professional.setMustChangePassword(true);
         professionalRepository.save(professional);
     }
-
+    
     @Transactional
     public void changeOwnPassword(Professional professional, String currentPassword, String newPassword) {
         if (currentPassword == null || !passwordEncoder.matches(currentPassword, professional.getPassword())) {
@@ -158,7 +177,7 @@ public class ProfessionalManagementService {
                 || newPassword.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
             throw new IllegalArgumentException("A nova senha deve ter entre 8 e 72 caracteres");
         }
-        if (newPassword.equals(defaultPassword)) {
+        if (newPassword.equals(resolveDefaultPassword())) {
             throw new IllegalArgumentException("A nova senha não pode ser a senha padrão");
         }
         if (newPassword.equals(currentPassword)) {
@@ -237,11 +256,11 @@ public class ProfessionalManagementService {
         professional.setCellphoneNumber(phone);
     }
 
-    private void requireDefaultPassword() {
-        if (defaultPassword == null || defaultPassword.length() < MIN_PASSWORD) {
-            throw new ConflictException(
-                    "Configure APP_DEFAULT_PROFESSIONAL_PASSWORD com pelo menos 8 caracteres");
+    private String resolveDefaultPassword() {
+        if (defaultPassword == null || defaultPassword.isBlank() || defaultPassword.length() < MIN_PASSWORD) {
+            return FALLBACK_PASSWORD;
         }
+        return defaultPassword;
     }
 
     private List<SalonService> servicesOf(List<UUID> ids) {
