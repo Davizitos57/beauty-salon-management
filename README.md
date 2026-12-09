@@ -10,6 +10,9 @@ Sistema web de gerenciamento de salão de beleza desenvolvido como projeto acad�
 
 A aplicação tem como objetivo digitalizar e centralizar a gestão dos atendimentos do salão, facilitando o agendamento de serviços pelos clientes e a organização da rotina das profissionais. O sistema integra uma interface pública de atendimento com uma área restrita de gerenciamento, permitindo acompanhar reservas, horários, serviços e avaliações em um único ambiente.
 
+- [Clique aqui](https://drive.google.com/drive/u/1/folders/1c6WDNIYNIu4_IywBlfFaRXDvGXEqpyTB) para acessar a documentação completa da aplicação
+- [Clique aqui](https://youtu.be/Srw-AOTtf0Y) para acessar o vídeo demonstrativo da aplicação 
+
 ## Funcionalidades principais
 
 ### Área do cliente
